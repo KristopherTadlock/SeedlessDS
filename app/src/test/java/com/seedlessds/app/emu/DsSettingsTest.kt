@@ -62,6 +62,30 @@ class DsSettingsTest {
     }
 
     @Test
+    fun packDefaultsGolden() {
+        // frameskip 4 | type0->1<<5 | latency 3&3<<8 | ffwd 2<<12 | threads 8<<16
+        // | autofire 2<<32 | micLevel 1<<37 | slot2 1<<43 | sound/cheats/mic/
+        // backup/hires/lua bits as in DsSettings.pack
+        assertEquals(0xE228E082324L, DsSettings().pack(8, false, false))
+        assertEquals(0xE228E012324L, DsSettings().pack(1, false, false))
+        // fast-forward bit only when not in multiplayer
+        assertEquals(0x20000000L, DsSettings().pack(8, true, false) xor DsSettings().pack(8, false, false))
+        assertEquals(DsSettings().pack(8, false, false), DsSettings().pack(8, true, true))
+    }
+
+    @Test
+    fun packMaskingAndFrameskipType() {
+        val base = DsSettings().pack(8, false, false)
+        assertEquals(base, DsSettings(frameskipValue = 20).pack(8, false, false))
+        assertEquals(15L, DsSettings(frameskipValue = 31).pack(8, false, false) and 15L)
+        assertEquals(3L, (DsSettings(audioLatency = 7).pack(8, false, false) shr 8) and 3L)
+        assertEquals(1L, (DsSettings(frameskipType = 0).pack(8, false, false) shr 5) and 3L)
+        assertEquals(2L, (DsSettings(frameskipType = 1).pack(8, false, false) shr 5) and 3L)
+        assertEquals(0L, (DsSettings(frameskipType = 2).pack(8, false, false) shr 5) and 3L)
+        assertTrue(DsSettings(gl16bit = true).pack(8, false, false) and (1L shl 51) != 0L)
+    }
+
+    @Test
     fun firmwarePacked() {
         assertEquals(0x06060001, DsSettings().firmwarePacked())
         assertEquals(0xFF, DsSettings(firmwareLanguage = 0x1FF, firmwareColor = 0,
@@ -70,12 +94,13 @@ class DsSettingsTest {
 
     @Test
     fun autosaveInterval() {
-        assertEquals(0, DsSettings(autosaveMode = 0).autosaveInterval())
-        assertEquals(0, DsSettings(autosaveMode = 1).autosaveInterval())
-        assertEquals(300, DsSettings(autosaveMode = 2).autosaveInterval())
-        assertEquals(900, DsSettings(autosaveMode = 3).autosaveInterval())
-        assertEquals(1800, DsSettings(autosaveMode = 4).autosaveInterval())
-        assertEquals(0, DsSettings(autosaveMode = 5).autosaveInterval())
+        assertEquals(0, DsSettings(autosaveMode = 0).autosaveInterval(false))
+        assertEquals(0, DsSettings(autosaveMode = 1).autosaveInterval(false))
+        assertEquals(300, DsSettings(autosaveMode = 2).autosaveInterval(false))
+        assertEquals(900, DsSettings(autosaveMode = 3).autosaveInterval(false))
+        assertEquals(1800, DsSettings(autosaveMode = 4).autosaveInterval(false))
+        assertEquals(0, DsSettings(autosaveMode = 5).autosaveInterval(false))
+        assertEquals(0, DsSettings(autosaveMode = 4).autosaveInterval(true))
     }
 
     @Test

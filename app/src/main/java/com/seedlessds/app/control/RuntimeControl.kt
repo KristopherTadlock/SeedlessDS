@@ -12,6 +12,7 @@ import com.seedlessds.app.emu.EmuAssets
 import com.seedlessds.app.emu.EmulatorActivity
 import com.seedlessds.app.emu.GameActivity
 import com.seedlessds.app.emu.SettingsRepo
+import com.seedlessds.app.emu.pack
 import com.seedlessds.app.filesystem.PathCache
 import com.seedlessds.core.SeedlessCore
 import org.json.JSONObject
