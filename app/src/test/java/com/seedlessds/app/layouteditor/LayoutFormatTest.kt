@@ -16,7 +16,7 @@ import java.util.UUID
 /**
  * Characterization tests for the persisted layout JSON format.
  * Golden strings pin Gson field names — including ScreenFoldDto, whose
- * fields carry no @SerializedName and are therefore R8-sensitive.
+ * fields now carry explicit @SerializedName pins (added in this PR); golden below pins the keys.
  */
 class LayoutFormatTest {
 
