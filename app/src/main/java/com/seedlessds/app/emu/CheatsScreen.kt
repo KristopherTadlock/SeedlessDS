@@ -61,12 +61,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private fun jstr(b: ByteArray?): String {
-    if (b == null) return ""
-    val n = b.indexOf(0).let { if (it < 0) b.size else it }
-    return String(b, 0, n, Charsets.UTF_8).trim()
-}
-
 private data class DbCheat(val idx: Int, val name: String, val note: String, val enabled: Boolean, val folderId: Int)
 private data class DbFolder(val idx: Int, val name: String, val note: String, val multiSelect: Boolean)
 private data class CustomCheat(val idx: Int, val name: String, val enabled: Boolean, val codes: IntArray)
@@ -408,15 +402,6 @@ private fun EmptyMsg(msg: String) {
 
 @Composable
 private fun Group(title: String) = SeedlessSectionLabel(title, Modifier.fillMaxWidth())
-
-private fun parseCheatCode(text: String): IntArray {
-    val cleaned = text.replace("\n", " ").replace("\r", " ")
-    val tokens = cleaned.split(Regex("\\s+")).filter { it.isNotBlank() }
-    if (tokens.isEmpty() || tokens.size % 2 != 0) throw NumberFormatException("Invalid format")
-    return IntArray(tokens.size) { i ->
-        java.lang.Long.valueOf(tokens[i].replace(Regex("[^A-Za-z0-9]"), ""), 16).toInt()
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

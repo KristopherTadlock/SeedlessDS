@@ -37,13 +37,14 @@ object Profiles {
         p.edit().putStringSet("_list", set).putString("_current", cur).apply()
     }
 
-    fun suffix(ctx: Context): String {
-        val c = current(ctx)
-        return if (c == DEFAULT) "" else "__" + c.hashCode().toString()
-    }
+    fun suffix(ctx: Context): String = suffixFor(current(ctx))
 
-    fun userSub(ctx: Context): String {
-        val c = current(ctx)
-        return if (c == DEFAULT) "" else "p" + c.hashCode().toString()
-    }
+    fun userSub(ctx: Context): String = userSubFor(current(ctx))
+
+    // Pure derivations; hashCode is part of the on-disk format.
+    internal fun suffixFor(profile: String): String =
+        if (profile == DEFAULT) "" else "__" + profile.hashCode().toString()
+
+    internal fun userSubFor(profile: String): String =
+        if (profile == DEFAULT) "" else "p" + profile.hashCode().toString()
 }
