@@ -145,7 +145,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     debugImplementation(libs.compose.ui.tooling)
 
-    implementation(libs.androidx.datastore.preferences)
 
     implementation(libs.okhttp)
     implementation(libs.coil.compose)

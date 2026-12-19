@@ -160,26 +160,6 @@ androidx.customview:customview:1.1.0
 SHA-256: 01f76ab043770a97b054046f9815717b82ce0355c02967d16c61981359dc189a
 Source: http://source.android.com
 
-androidx.datastore:datastore-android:1.1.1
-SHA-256: fce724038fea3bdef7b0d1aaf10cda6614b61bec66571750cc9be7048b950119
-Source: https://cs.android.com/androidx/platform/frameworks/support
-
-androidx.datastore:datastore-core-android:1.1.1
-SHA-256: 883abc911e4b14119959e44e20a520523f59c303e834d6b325007b3ee5e9cb6c
-Source: https://cs.android.com/androidx/platform/frameworks/support
-
-androidx.datastore:datastore-core-okio-jvm:1.1.1
-SHA-256: 5071d03c7be9555fd81e5bd522b490a06a89694e4b937f307da72bc74e33c34a
-Source: https://cs.android.com/androidx/platform/frameworks/support
-
-androidx.datastore:datastore-preferences-android:1.1.1
-SHA-256: 0f15760838ff0413521ab1596e8ac5c999c3822d1fcc3f38ce6d6f562aeebbac
-Source: https://cs.android.com/androidx/platform/frameworks/support
-
-androidx.datastore:datastore-preferences-core-jvm:1.1.1
-SHA-256: bd2c7f41cb7d6e857903a03aa4da4dddc831445bd4148f1ac8d0a81f509d0628
-Source: https://cs.android.com/androidx/platform/frameworks/support
-
 androidx.documentfile:documentfile:1.0.1
 SHA-256: 9c53d24ce55e7836b44e5a85b3f6fa006fdf8742d4a1a80d8d432deea66108d1
 Source: http://source.android.com
