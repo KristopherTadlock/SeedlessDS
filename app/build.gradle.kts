@@ -147,4 +147,8 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
     implementation(libs.androidx.security.crypto)
+
+    testImplementation(libs.junit)
+    // Real org.json for JVM unit tests; the android.jar stub throws.
+    testImplementation(libs.org.json)
 }
