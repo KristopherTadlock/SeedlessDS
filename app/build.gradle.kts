@@ -134,7 +134,6 @@ dependencies {
     implementation(composeBom)
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
-    implementation(libs.compose.ui.tooling.preview)
     implementation(libs.gson)
     implementation(libs.compose.material)
     implementation(libs.compose.material3)

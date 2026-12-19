@@ -108,10 +108,6 @@ androidx.compose.ui:ui-text-android:1.7.6
 SHA-256: d2291842f1c3e8e70c4cb5c962c0754e463e023fef906f3437c209a096c09ec7
 Source: https://cs.android.com/androidx/platform/frameworks/support
 
-androidx.compose.ui:ui-tooling-preview-android:1.7.6
-SHA-256: 800e929cead9d30f079f378eb51fb52cddea2c3575ee8a5442ec6dc8a4adaca1
-Source: https://cs.android.com/androidx/platform/frameworks/support
-
 androidx.compose.ui:ui-unit-android:1.7.6
 SHA-256: 9ed6214fdd4da272b0b2582c428f8c3dce5ce6a186c47daaf9fc01aec226a199
 Source: https://cs.android.com/androidx/platform/frameworks/support
