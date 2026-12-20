@@ -1,0 +1,53 @@
+# Version catalog: exact pins moved verbatim from build.gradle.kts /
+# app/build.gradle.kts. No version changes; Compose artifacts stay
+# versionless under the BOM so resolved versions cannot drift.
+# No lockfile/verification metadata: exact pins + dependency-tree
+# comparison in the PR are the guard for now.
+
+[versions]
+agp = "9.3.1"
+kotlin = "2.4.21"
+composeBom = "2024.12.01"
+coreKtx = "1.13.1"
+appcompat = "1.7.0"
+window = "1.4.0"
+documentfile = "1.0.1"
+annotation = "1.8.2"
+material = "1.12.0"
+gson = "2.14.0"
+activityCompose = "1.9.3"
+lifecycle = "2.8.7"
+okhttp = "4.12.0"
+coilCompose = "2.7.0"
+securityCrypto = "1.1.0-alpha06"
+junit = "4.13.2"
+orgJson = "20250517"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+androidx-window = { group = "androidx.window", name = "window", version.ref = "window" }
+androidx-documentfile = { group = "androidx.documentfile", name = "documentfile", version.ref = "documentfile" }
+androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "annotation" }
+material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+compose-ui = { group = "androidx.compose.ui", name = "ui" }
+compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+compose-material = { group = "androidx.compose.material", name = "material" }
+compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coilCompose" }
+androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
+
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

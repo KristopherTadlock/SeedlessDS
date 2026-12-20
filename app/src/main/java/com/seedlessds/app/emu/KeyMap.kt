@@ -47,8 +47,8 @@ object KeyMap {
     fun setActiveProfile(ctx: Context, prof: Int) {
         ctx.getSharedPreferences(PREFS, 0).edit().putInt("_KeyMapId", prof.coerceIn(0, 2)).apply(); load(ctx)
     }
-    private fun key(prof: Int, dsIndex: Int) = if (prof == 0) "k_$dsIndex" else "p${prof}_k_$dsIndex"
-    private fun sKey(prof: Int, fn: Int) = if (prof == 0) "s_$fn" else "p${prof}_s_$fn"
+    internal fun key(prof: Int, dsIndex: Int) = if (prof == 0) "k_$dsIndex" else "p${prof}_k_$dsIndex"
+    internal fun sKey(prof: Int, fn: Int) = if (prof == 0) "s_$fn" else "p${prof}_s_$fn"
 
     fun deviceName(ctx: Context, prof: Int): String =
         ctx.getSharedPreferences(PREFS, 0).getString("p${prof}_device", "") ?: ""
