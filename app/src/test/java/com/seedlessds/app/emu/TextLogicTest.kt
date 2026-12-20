@@ -17,6 +17,10 @@ class TextLogicTest {
         assertEquals("æon", normalizeForSearch("Æon"))
         assertEquals("ａｂｃ", normalizeForSearch("ＡＢＣ"))
         assertEquals("mario kart ds", normalizeForSearch("Mario Kart DS"))
+        // The diacritic strip only applies after an ASCII letter (the
+        // regex lookbehind); a mark after Ω is retained. Without this,
+        // widening the strip to all marks would pass every case above.
+        assertEquals("ω\u0301", normalizeForSearch("Ω\u0301"))
     }
 
     @Test
@@ -26,6 +30,10 @@ class TextLogicTest {
         // Values wider than 32 bits truncate via Long.toInt(). Pinned.
         assertArrayEquals(intArrayOf(-1, 0), parseCheatCode("1FFFFFFFF 0"))
         assertArrayEquals(intArrayOf(1, 2, 3, 4), parseCheatCode("1 2\n3 4"))
+        assertArrayEquals(intArrayOf(1, 2), parseCheatCode("1\t2"))
+        // Non-alphanumerics are stripped per token, sign included:
+        // "-1" parses as 1, not -1. Pinned, not fixed.
+        assertArrayEquals(intArrayOf(1, 0), parseCheatCode("-1 0"))
     }
 
     @Test
@@ -42,6 +50,8 @@ class TextLogicTest {
     @Test
     fun jstrGoldens() {
         assertEquals("", jstr(null))
+        assertEquals("", jstr(ByteArray(0)))
+        assertEquals("", jstr(byteArrayOf(0, 97)))
         assertEquals("abc", jstr(byteArrayOf(97, 98, 99, 0, 100)))
         assertEquals("abc", jstr("  abc  ".toByteArray(Charsets.UTF_8)))
         assertEquals("Pokémon", jstr("Pokémon".toByteArray(Charsets.UTF_8)))
@@ -74,7 +84,9 @@ class TextLogicTest {
         assertEquals("k_4", KeyMap.key(0, 4))
         assertEquals("p1_k_4", KeyMap.key(1, 4))
         assertEquals("p2_k_11", KeyMap.key(2, 11))
+        assertEquals("k_0", KeyMap.key(0, 0))
         assertEquals("s_1", KeyMap.sKey(0, 1))
+        assertEquals("p1_s_1", KeyMap.sKey(1, 1))
         assertEquals("p2_s_1", KeyMap.sKey(2, 1))
     }
 }

@@ -42,8 +42,12 @@ class DsSettingsTest {
         assertTrue(s.backupInSavestates)
         assertEquals("None", s.filter)
         assertEquals(0.45f, s.controllerAlpha, 0f)
-        assertEquals(DualScreenPresets.ALIGN_CENTER, s.singleAlign)
-        assertEquals(DualScreenPresets.OFF, s.dualScreenPreset)
+        // Literals, not the DualScreenPresets constants: asserting a
+        // constant against itself can't fail if the constant changes.
+        // ALIGN_CENTER = 1, OFF = 0.
+        assertEquals(1, s.singleAlign)
+        assertEquals(1, s.singleBottomAlign)
+        assertEquals(0, s.dualScreenPreset)
         assertTrue(s.dsSameSize)
         assertTrue(s.zipCaching)
         assertTrue(s.smartEdit)
@@ -58,6 +62,10 @@ class DsSettingsTest {
         assertEquals("compact/Point", s.displayFilter)
         assertFalse(DsSettings(gl16bit = true, filter = "HQ2X").pointColorCurve)
         assertFalse(DsSettings(gl16bit = true, blend = true).pointColorCurve)
+        // Without this, dropping the gl16bit conjunct would pass every
+        // case above (each false case fails another conjunct).
+        assertFalse(DsSettings(filter = "None").pointColorCurve)
+        assertEquals("None", DsSettings(filter = "None").displayFilter)
         assertEquals("HQ2X", DsSettings(filter = "HQ2X").displayFilter)
     }
 
@@ -76,12 +84,27 @@ class DsSettingsTest {
     @Test
     fun packMaskingAndFrameskipType() {
         val base = DsSettings().pack(8, false, false)
+        // Full-word compares, not masked extractions: extracting with
+        // the same mask the code should apply passes even if the code
+        // stops masking (the overflow bits land outside the extract).
         assertEquals(base, DsSettings(frameskipValue = 20).pack(8, false, false))
-        assertEquals(15L, DsSettings(frameskipValue = 31).pack(8, false, false) and 15L)
-        assertEquals(3L, (DsSettings(audioLatency = 7).pack(8, false, false) shr 8) and 3L)
+        assertEquals(DsSettings(frameskipValue = 15).pack(8, false, false),
+            DsSettings(frameskipValue = 31).pack(8, false, false))
+        assertEquals(base, DsSettings(audioLatency = 7).pack(8, false, false))
+        assertEquals(base, DsSettings(ffwdSpeed = 18).pack(8, false, false))
+        assertEquals(base, DsSettings(autofireSpeed = 10).pack(8, false, false))
+        assertEquals(base, DsSettings(micLevel = 5).pack(8, false, false))
+        assertEquals(base, DsSettings(slot2Type = 17).pack(8, false, false))
+        assertEquals(base, DsSettings().pack(24, false, false))
         assertEquals(1L, (DsSettings(frameskipType = 0).pack(8, false, false) shr 5) and 3L)
         assertEquals(2L, (DsSettings(frameskipType = 1).pack(8, false, false) shr 5) and 3L)
         assertEquals(0L, (DsSettings(frameskipType = 2).pack(8, false, false) shr 5) and 3L)
+        // gl16bit is bit 23; bit 51 is pointColorCurve, which gl16bit
+        // alone also triggers (filter "None", no blend), so use HQ2X
+        // to tell the two bits apart.
+        val glOnly = DsSettings(gl16bit = true, filter = "HQ2X").pack(8, false, false)
+        assertTrue(glOnly and 0x800000L != 0L)
+        assertEquals(0L, glOnly and (1L shl 51))
         assertTrue(DsSettings(gl16bit = true).pack(8, false, false) and (1L shl 51) != 0L)
     }
 
@@ -90,6 +113,14 @@ class DsSettingsTest {
         assertEquals(0x06060001, DsSettings().firmwarePacked())
         assertEquals(0xFF, DsSettings(firmwareLanguage = 0x1FF, firmwareColor = 0,
             bdayMonth = 0, bdayDay = 0).firmwarePacked())
+        // Each field's mask separately; unmasked, the overflow bit
+        // would land in the next field.
+        assertEquals(0xAB00, DsSettings(firmwareLanguage = 0, firmwareColor = 0x1AB,
+            bdayMonth = 0, bdayDay = 0).firmwarePacked())
+        assertEquals(0xCD0000, DsSettings(firmwareLanguage = 0, firmwareColor = 0,
+            bdayMonth = 0x1CD, bdayDay = 0).firmwarePacked())
+        assertEquals(0xEF shl 24, DsSettings(firmwareLanguage = 0, firmwareColor = 0,
+            bdayMonth = 0, bdayDay = 0x1EF).firmwarePacked())
     }
 
     @Test
@@ -107,6 +138,9 @@ class DsSettingsTest {
     fun frameskipDynamicResMutualExclusion() {
         assertFalse(DsSettings(dynamicRes = true).withFrameskip(1).dynamicRes)
         assertTrue(DsSettings(dynamicRes = true).withFrameskip(0).dynamicRes)
+        // withFrameskip must also store the type, not just clear dynamicRes.
+        assertEquals(1, DsSettings(dynamicRes = true).withFrameskip(1).frameskipType)
+        assertEquals(2, DsSettings().withFrameskip(2).frameskipType)
         val on = DsSettings(frameskipType = 2).withDynamicRes(true)
         assertTrue(on.dynamicRes)
         assertEquals(0, on.frameskipType)
@@ -116,19 +150,67 @@ class DsSettingsTest {
     @Test
     fun readFromCoercions() {
         val prefs = FakePrefs(mapOf(
+            "_IndependentLcdFit" to true,
             "_ScreenPresetAlign" to 9,
-            "_ScreenPresetBottomAlign" to 9,
+            // In-range and distinct from the default (1) and from what
+            // mirroring _ScreenPresetAlign would give: if the bottom key
+            // weren't read, this would come back 1 either way, so an
+            // out-of-range 9 here (coerced to 1) could never fail.
+            "_ScreenPresetBottomAlign" to 2,
             "_FoldSingle" to 3,
             "_DualScreenPreset" to 3,
             "_FirmwareNick" to "12345678901234",
+            "_ScreenPresetHorizontal" to 9,
+            "_ScreenPresetBottomHorizontal" to 9,
+            "_DsIntHorizontal" to 9,
+            "_DsExtHorizontal" to 9,
+            "_FoldOrder" to 9,
         ))
         val s = SettingsRepo.readFrom(prefs)
-        assertEquals(DualScreenPresets.ALIGN_CENTER, s.singleAlign)
-        assertEquals(DualScreenPresets.ALIGN_CENTER, s.singleBottomAlign)
+        // 9 is outside 0..2, so it coerces to ALIGN_CENTER (1).
+        assertEquals(1, s.singleAlign)
+        assertEquals(2, s.singleBottomAlign)
         assertEquals(-1, s.fold.single)
         // AUTOMATIC (3) is not accepted from prefs; only 1..2 survive.
-        assertEquals(DualScreenPresets.OFF, s.dualScreenPreset)
+        assertEquals(0, s.dualScreenPreset)
         assertEquals("1234567890", s.firmwareNick)
+        // Horizontals clamp to 2, distinct from every default (-1/1).
+        assertEquals(2, s.singleHorizontal)
+        assertEquals(2, s.singleBottomHorizontal)
+        assertEquals(2, s.dsIntHorizontal)
+        assertEquals(2, s.dsExtHorizontal)
+        assertEquals(0, s.fold.order)
+        // Bottom align coercion on its own: top is a valid 0, bottom
+        // is out of range, so 1 can only come from coercing the
+        // bottom value (the 2 above proves the key is read at all).
+        val bottomCoerced = SettingsRepo.readFrom(FakePrefs(mapOf(
+            "_IndependentLcdFit" to true,
+            "_ScreenPresetAlign" to 0,
+            "_ScreenPresetBottomAlign" to 9,
+        )))
+        assertEquals(0, bottomCoerced.singleAlign)
+        assertEquals(1, bottomCoerced.singleBottomAlign)
+        // In-range values distinct from defaults, proving these keys
+        // are read; the coerced results above equal the defaults, so
+        // they alone would pass if a key stopped being read.
+        val inRange = SettingsRepo.readFrom(FakePrefs(mapOf(
+            "_ScreenPresetAlign" to 0,
+            "_FoldSingle" to 2,
+            "_DualScreenPreset" to 2,
+            "_FoldOrder" to 2,
+            "_ScreenPresetHorizontal" to 0,
+            "_ScreenPresetBottomHorizontal" to 1,
+            "_DsIntHorizontal" to 0,
+            "_DsExtHorizontal" to 0,
+        )))
+        assertEquals(0, inRange.singleAlign)
+        assertEquals(2, inRange.fold.single)
+        assertEquals(2, inRange.dualScreenPreset)
+        assertEquals(2, inRange.fold.order)
+        assertEquals(0, inRange.singleHorizontal)
+        assertEquals(1, inRange.singleBottomHorizontal)
+        assertEquals(0, inRange.dsIntHorizontal)
+        assertEquals(0, inRange.dsExtHorizontal)
     }
 
     @Test
@@ -138,15 +220,27 @@ class DsSettingsTest {
         // Without _IndependentLcdFit, bottom fit mirrors top fit values.
         val mirrored = SettingsRepo.readFrom(FakePrefs(mapOf(
             "_ScreenPresetFillW" to true,
+            "_ScreenPresetFillH" to true,
             "_ScreenPresetAlign" to 0,
         )))
         assertTrue(mirrored.singleBottomFillW)
+        assertTrue(mirrored.singleBottomFillH)
         assertEquals(0, mirrored.singleBottomAlign)
         val independent = SettingsRepo.readFrom(FakePrefs(mapOf(
             "_IndependentLcdFit" to true,
             "_ScreenPresetFillW" to true,
+            "_ScreenPresetFillH" to true,
         )))
         assertFalse(independent.singleBottomFillW)
+        assertFalse(independent.singleBottomFillH)
+        // Under independent fit the explicit bottom keys are read.
+        val independentExplicit = SettingsRepo.readFrom(FakePrefs(mapOf(
+            "_IndependentLcdFit" to true,
+            "_ScreenPresetBottomFillW" to true,
+            "_ScreenPresetBottomFillH" to true,
+        )))
+        assertTrue(independentExplicit.singleBottomFillW)
+        assertTrue(independentExplicit.singleBottomFillH)
     }
 }
 

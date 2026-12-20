@@ -129,10 +129,14 @@ class LayoutFormatTest {
         val json = """[{"id":"00000000-0000-0000-0000-000000000001","name":null,"type":"custom","orientation":"portrait","useCustomOpacity":true,"opacity":80,"layoutVariants":[]}]"""
         val layouts = LayoutProfiles.decode(json)
         assertEquals(1, layouts.size)
+        assertEquals(UUID(0, 1), layouts[0].id)
+        assertNull(layouts[0].name)
         assertEquals(LayoutConfiguration.LayoutType.CUSTOM, layouts[0].type)
         assertEquals(LayoutConfiguration.LayoutOrientation.PORTRAIT, layouts[0].orientation)
+        assertTrue(layouts[0].useCustomOpacity)
         assertNull(layouts[0].panelMode)
         assertEquals(80, layouts[0].opacity)
+        assertTrue(layouts[0].layoutVariants.isEmpty())
     }
 
     @Test
@@ -149,12 +153,29 @@ class LayoutFormatTest {
             fail("opacity > 100 must be rejected")
         } catch (expected: IllegalArgumentException) {
         }
+        // The other end of the range: a check of only `<= 100` would
+        // pass the case above and accept this.
+        val negativeOpacity = """[{"id":"00000000-0000-0000-0000-000000000001","type":"CUSTOM","orientation":"PORTRAIT","useCustomOpacity":false,"opacity":-1,"layoutVariants":[]}]"""
+        try {
+            LayoutProfiles.decode(negativeOpacity)
+            fail("opacity < 0 must be rejected")
+        } catch (expected: IllegalArgumentException) {
+        }
+        val missingId = """[{"type":"CUSTOM","orientation":"PORTRAIT","useCustomOpacity":false,"opacity":50,"layoutVariants":[]}]"""
+        try {
+            LayoutProfiles.decode(missingId)
+            fail("missing id must be rejected")
+        } catch (expected: IllegalArgumentException) {
+        }
     }
 
     @Test
     fun roundTrip() {
+        // Non-null name: with null, encode+decode both dropping the
+        // field would still round-trip equal. Null-name decode is
+        // covered by decodeLegacyJsonMissingNewerFields.
         val layout = LayoutConfiguration(
-            id = UUID(0, 2), name = null,
+            id = UUID(0, 2), name = "Round",
             type = LayoutConfiguration.LayoutType.DEFAULT,
             orientation = LayoutConfiguration.LayoutOrientation.LANDSCAPE,
             useCustomOpacity = true, opacity = 100,
