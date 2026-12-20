@@ -116,14 +116,15 @@ class DsSettingsTest {
     @Test
     fun readFromCoercions() {
         val prefs = FakePrefs(mapOf(
-            "_SinglePresetAlign" to 9,
             "_ScreenPresetAlign" to 9,
+            "_ScreenPresetBottomAlign" to 9,
             "_FoldSingle" to 3,
             "_DualScreenPreset" to 3,
             "_FirmwareNick" to "12345678901234",
         ))
         val s = SettingsRepo.readFrom(prefs)
         assertEquals(DualScreenPresets.ALIGN_CENTER, s.singleAlign)
+        assertEquals(DualScreenPresets.ALIGN_CENTER, s.singleBottomAlign)
         assertEquals(-1, s.fold.single)
         // AUTOMATIC (3) is not accepted from prefs; only 1..2 survive.
         assertEquals(DualScreenPresets.OFF, s.dualScreenPreset)
@@ -146,20 +147,6 @@ class DsSettingsTest {
             "_ScreenPresetFillW" to true,
         )))
         assertFalse(independent.singleBottomFillW)
-    }
-
-    @Test
-    fun hashCodeKeyDerivationGoldens() {
-        // Java String.hashCode is part of the on-disk format contract
-        // (profile suffixes, per-game prefs names). Pin it.
-        assertEquals(63350368, "Alice".hashCode())
-        assertEquals(2338445, "Kids".hashCode())
-        assertEquals(2112, "Aa".hashCode())
-        assertEquals(2112, "BB".hashCode()) // known collision, documented not fixed
-        assertEquals(2211858, "Game".hashCode())
-        assertEquals(-1728676293, "Mario Kart DS".hashCode())
-        assertEquals(260660341, "Pokémon HeartGold".hashCode())
-        assertEquals(0, "".hashCode())
     }
 }
 

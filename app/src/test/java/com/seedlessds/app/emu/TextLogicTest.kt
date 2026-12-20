@@ -49,11 +49,22 @@ class TextLogicTest {
 
     @Test
     fun profileKeyDerivation() {
+        // String.hashCode is part of the on-disk format contract
+        // (profile suffixes, per-game prefs names); pin it through the
+        // real derivation, not by asserting hashCode() against itself.
         assertEquals("", Profiles.suffixFor("Default"))
         assertEquals("", Profiles.userSubFor("Default"))
         assertEquals("__63350368", Profiles.suffixFor("Alice"))
         assertEquals("p63350368", Profiles.userSubFor("Alice"))
         assertEquals("__2338445", Profiles.suffixFor("Kids"))
+        assertEquals("__2112", Profiles.suffixFor("Aa"))
+        // Known hashCode collision: distinct profiles share a suffix.
+        // Documented, not fixed.
+        assertEquals("__2112", Profiles.suffixFor("BB"))
+        assertEquals("__2211858", Profiles.suffixFor("Game"))
+        assertEquals("__-1728676293", Profiles.suffixFor("Mario Kart DS"))
+        assertEquals("p-1728676293", Profiles.userSubFor("Mario Kart DS"))
+        assertEquals("__260660341", Profiles.suffixFor("Pokémon HeartGold"))
         assertEquals("__0", Profiles.suffixFor(""))
         assertEquals("p0", Profiles.userSubFor(""))
     }
