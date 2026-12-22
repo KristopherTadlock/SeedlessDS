@@ -145,7 +145,7 @@ def main():
         return {"_RotationMode": f"int:{number}"}
 
     upright = [[0, 230, 240, 180], [240, 230, 240, 180]]  # side by side in 480x640
-    level = [[0, 0, 640, 480], *side, [0, 120, 320, 360], [320, 120, 640, 360]]
+    level = [[0, 640, 480], *side, [0, 120, 320, 360], [320, 120, 640, 360]]
     turned("_RotationMode 0", 640, 480, mode(0), level)
     turned("_RotationMode 1", 640, 480, mode(1), level)
     turned("_RotationMode 2", 640, 480, mode(2),
