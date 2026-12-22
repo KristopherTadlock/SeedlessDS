@@ -89,8 +89,10 @@ public:
     EditControls()
     {
         layout_.load(app_prefs_folder());
-        if (!app_has_touch())
+        if (!app_has_touch()) {
             selected_ = TOP_SCREEN;
+            with_pad_ = true;
+        }
     }
 
     // Also when it is closed in another way than with its buttons.
@@ -129,6 +131,7 @@ public:
 
     void key(int code, bool down) override
     {
+        with_pad_ = true;
         if (!down) {
             if (code == size_key_)
                 size_key_ = 0;
@@ -182,6 +185,7 @@ private:
     bool moved_ = false;            // the screens are not where the file has them
     float width_ = 0, height_ = 0;
     float bar_x_ = 0, bar_y_ = 0;   // how far the toolbar was dragged
+    bool with_pad_ = false;         // the last to do something was not a finger
 
     Area bar_, handle_, buttons_[3], size_, slider_, eye_;
 
@@ -353,7 +357,17 @@ private:
         const float tall = dp(BUTTON_H + 10);
         // The whole panel stays on the display, or it could not be dragged back.
         const float x = std::clamp((width_ - wide) / 2 + bar_x_, 0.0f, std::max(width_ - wide, 0.0f));
-        const float y = std::clamp(dp(TOP) + bar_y_, 0.0f, std::max(height_ - tall - dp(SIZE_H + 6), 0.0f));
+        const float lowest = std::max(height_ - tall - dp(SIZE_H + 6), 0.0f);
+        float y = std::clamp(dp(TOP) + bar_y_, 0.0f, lowest);
+        // A pad cannot drag it off what is being moved, so it makes room itself.
+        if (with_pad_ && bar_x_ == 0 && bar_y_ == 0 && selected_ != NONE) {
+            const Area a = area(selected_);
+            const auto covered = [&](float top) {
+                return std::min(a.y + a.h, top + height_ - lowest) - std::max(a.y, top);
+            };
+            if (covered(y) > 0 && covered(lowest) < covered(y))
+                y = lowest;
+        }
         bar_ = { x, y, wide, tall };
         handle_ = { x, y, dp(PANEL_PAD + HANDLE), tall };
         float at = x + dp(PANEL_PAD + HANDLE);
@@ -401,8 +415,10 @@ private:
                 grab_ = BAR;
             else if (bar_.has(p.start_x, p.start_y) || (selected_ != NONE && size_.has(p.start_x, p.start_y)))
                 grab_ = EMPTY;
-            else
+            else {
                 grab_ = item_ == NONE ? EMPTY : ITEM;
+                with_pad_ = false; // the toolbar must not go away under a finger
+            }
         }
         if (grab_ != FREE && (p.down || p.dragging)) {
             if (grab_ == SIZE)

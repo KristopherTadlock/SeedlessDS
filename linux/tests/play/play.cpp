@@ -485,6 +485,21 @@ static void test_turned()
         frame();
         const Drawn *text = find_text(tr(STR_button_a));
         CHECK(text != nullptr && std::fabs(text->x + text->w / 2 - (w - 58.67f)) < 2);
+
+        // the display of the speed is beside the menu button, or below it
+        fake.settings.show_fps = 1;
+        perf_word = 1600u << 16 | 1600u;
+        play_changed();
+        SDL_Delay(260);
+        frame();
+        text = find_text("100.0%/100.0%");
+        CHECK(text != nullptr);
+        if (text != nullptr) {
+            const bool beside = text->x + text->w < w / 2 - 20;
+            CHECK(beside == (w > 500));
+            CHECK(beside ? text->y < 30 : text->y > 45);
+        }
+        perf_word = 0;
     }
 }
 
@@ -589,6 +604,9 @@ static void test_edit_with_pad()
     CHECK(on_screen(tr(STR_common_top_2)) && on_screen(tr(STR_common_bottom_2)));
     CHECK(on_screen(tr(STR_common_save)) && on_screen(tr(STR_common_reset)) && on_screen(tr(STR_common_cancel)));
     CHECK(on_screen("1.00x")); // the top screen is selected
+    // the toolbar is not in front of it: half of it at the most
+    const Drawn *name = find_text(tr(STR_common_top_2)), *save = find_text(tr(STR_common_save));
+    CHECK(name != nullptr && save != nullptr && save->y > name->y + name->h);
     // each press 2 dp, which is 2.67 pixels
     press_times(KEY_RIGHT, 3);
     press(KEY_UP);

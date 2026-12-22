@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 #include "internal.h"
 
@@ -81,6 +82,64 @@ void draw_text_in(float x, float y, float w, float h, const std::string &text, f
     draw_text(x + (w - width) * align, y + (h - line_height(size, face)) / 2, text, size, color, face, w, shrink);
 }
 
+// --- where a line of Chinese or Japanese ends ---
+
+static unsigned next_letter(const char *&at, const char *end)
+{
+    const unsigned char first = static_cast<unsigned char>(*at++);
+    unsigned letter = first < 0x80 ? first : first < 0xe0 ? first & 0x1fu : first < 0xf0 ? first & 0x0fu : first & 7u;
+    while (at < end && (*at & 0xc0) == 0x80)
+        letter = letter << 6 | (static_cast<unsigned char>(*at++) & 0x3fu);
+    return letter;
+}
+
+static bool is_ideograph(unsigned c) { return (c >= 0x2e80 && c <= 0xffef) || c >= 0x20000; }
+
+static bool is_one_of(unsigned c, const char *letters)
+{
+    for (const char *end = letters + strlen(letters); letters < end;)
+        if (next_letter(letters, end) == c)
+            return true;
+    return false;
+}
+
+// Dear ImGui only ends a line at a blank or behind a mark, so a sentence
+// without blanks is one word to it. These writings end anywhere, but not in
+// front of a closing mark or behind an opening one.
+static const char *end_of_line(ImFont *font, float pixels, const char *at, const char *end, float room)
+{
+    static const char closing[] = ".,;:!?)%\xe3\x80\x81\xe3\x80\x82\xef\xbc\x8c\xef\xbc\x8e\xef\xbc\x9a\xef\xbc\x9b"
+        "\xef\xbc\x81\xef\xbc\x9f\xef\xbc\x89\xe3\x80\x91\xe3\x80\x8d\xe3\x80\x8f\xe3\x80\x89\xe3\x80\x8b\xe2\x80\x9d"
+        "\xe2\x80\x99\xe2\x80\xa6\xe3\x83\xbc";                    // 、。，．：；！？）】」』〉》”’…ー
+    static const char opening[] = "(\xef\xbc\x88\xe3\x80\x90\xe3\x80\x8c\xe3\x80\x8e\xe3\x80\x88\xe3\x80\x8a\xe2\x80\x9c"
+        "\xe2\x80\x98";                                                // （【「『〈《“‘
+    ImFontBaked *baked = font->GetFontBaked(pixels);
+    const float scale = pixels / baked->Size;
+    const char *stop = nullptr;
+    unsigned before = 0;
+    float width = 0;
+    for (const char *here = at, *next = at; here < end; here = next) {
+        const unsigned c = next_letter(next, end);
+        if (here > at && c != ' '
+            && (before == ' ' || ((is_ideograph(before) || is_ideograph(c)) && !is_one_of(c, closing)
+                                  && !is_one_of(before, opening))))
+            stop = here;
+        width += baked->GetCharAdvance(static_cast<ImWchar>(c)) * scale;
+        if (width > room && c != ' ')
+            return stop != nullptr ? stop : here > at ? here : next;
+        before = c;
+    }
+    return end;
+}
+
+static bool has_ideographs(const char *at, const char *end)
+{
+    while (at < end)
+        if (is_ideograph(next_letter(at, end)))
+            return true;
+    return false;
+}
+
 float draw_paragraph(float x, float y, float room, const std::string &text, float size, ImU32 color, Face face,
                      float align)
 {
@@ -90,7 +149,8 @@ float draw_paragraph(float x, float y, float room, const std::string &text, floa
         const char *line = std::find(at, end, '\n');
         const char *stop = line;
         if (at < line) {
-            stop = font_of(face)->CalcWordWrapPosition(pixels, at, line, std::max(room, pixels));
+            stop = has_ideographs(at, line) ? end_of_line(font_of(face), pixels, at, line, std::max(room, pixels))
+                                            : font_of(face)->CalcWordWrapPosition(pixels, at, line, std::max(room, pixels));
             if (stop == at) // not even one letter fits
                 stop = line;
         }

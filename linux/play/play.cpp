@@ -252,8 +252,16 @@ void draw_hud(float width)
 {
     read_hud();
     auto show = [](float x, const std::string &text, float wide) {
-        fill(x, dp(16), wide + dp(14), line_height(11, Face::BOLD) + dp(6), color::argb(0x8c000000), 7);
-        draw_text(x + dp(7), dp(19), text, 11, color::WHITE, Face::BOLD);
+        const float w = wide + dp(14), h = line_height(11, Face::BOLD) + dp(6);
+        float y = dp(16);
+        // An upright picture has no room beside the menu button: below it then.
+        for (const Button &button : state.controls.buttons) {
+            const Area &a = button.area;
+            if (a.x < x + w && a.x + a.w > x && a.y < y + h && a.y + a.h > y)
+                y = a.y + a.h + dp(4);
+        }
+        fill(x, y, w, h, color::argb(0x8c000000), 7);
+        draw_text(x + dp(7), y + dp(3), text, 11, color::WHITE, Face::BOLD);
     };
     if (!state.speed.empty())
         show(dp(90), state.speed, text_width(state.speed, 11, Face::BOLD));

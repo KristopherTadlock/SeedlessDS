@@ -632,6 +632,60 @@ static void test_row_list()
     CHECK(!on_screen("Something happened"));
 }
 
+class ParagraphScreen : public Screen {
+public:
+    std::string text;
+    float room = 0;
+    void draw(float, float) override { draw_paragraph(20, 20, room, text, 13, color::TEXT); }
+    void key(int, bool) override { }
+};
+
+static std::string first_letter(const std::string &text)
+{
+    size_t end = 1;
+    while (end < text.size() && (text[end] & 0xc0) == 0x80)
+        end++;
+    return text.substr(0, end);
+}
+
+// Chinese has no blanks: its lines end where they are full, and none begins
+// with a full stop.
+static void test_paragraph()
+{
+    test_start();
+    auto page = std::make_unique<ParagraphScreen>();
+    ParagraphScreen *screen = page.get();
+    ui_push(std::move(page));
+    // "在游戏 ROM 所在文件夹时，也可访问。" twice
+    const std::string sentence = "\xe5\x9c\xa8\xe6\xb8\xb8\xe6\x88\x8f ROM \xe6\x89\x80\xe5\x9c\xa8\xe6\x96\x87"
+        "\xe4\xbb\xb6\xe5\xa4\xb9\xe6\x97\xb6\xef\xbc\x8c\xe4\xb9\x9f\xe5\x8f\xaf\xe8\xae\xbf\xe9\x97\xae"
+        "\xe3\x80\x82";
+    screen->text = sentence + sentence;
+    for (float room = 60; room < 330; room += 7) {
+        screen->room = room;
+        frame();
+        std::string all;
+        for (size_t i = 0; i < drawn.size(); i++) {
+            all += drawn[i].text;
+            CHECK(drawn[i].x + drawn[i].w <= 20 + room + 0.5f);
+            const std::string first = first_letter(drawn[i].text);
+            CHECK(first != "\xe3\x80\x82" && first != "\xef\xbc\x8c");
+            // full but for what may not be split: "ROM", or a letter with its mark
+            if (i + 1 < drawn.size())
+                CHECK(drawn[i].w > room - 58);
+        }
+        std::string whole = screen->text;
+        for (std::string *text : { &all, &whole })
+            text->erase(std::remove(text->begin(), text->end(), ' '), text->end());
+        CHECK_EQUAL(all, whole);
+    }
+    // English is as before
+    screen->text = "one two, three";
+    screen->room = 75;
+    frame();
+    CHECK(drawn.size() >= 2 && drawn[0].text.substr(0, 3) == "one");
+}
+
 static void test_choice()
 {
     test_start(480, 320); // more than fits
@@ -686,7 +740,7 @@ int main()
         return 1;
     }
     for (auto test : { test_texts, test_rows, test_actions, test_icon, test_confirm, test_held_keys, test_touch, test_context,
-                       test_text_entry, test_row_list, test_choice })
+                       test_text_entry, test_row_list, test_paragraph, test_choice })
         test();
     test_stop();
     SDL_Quit();
