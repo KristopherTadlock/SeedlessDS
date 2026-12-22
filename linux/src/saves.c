@@ -11,8 +11,10 @@
 #include "seedless.h"
 
 /* Where saves are, as in SaveLocation: next to the game, in the app's own
- * folder or in a folder of the user's choice. A folder that is not there or
- * cannot be written to means the app's own. */
+ * folder or in a folder of the user's choice. A folder that is not there means
+ * the app's own. A save or state that cannot be written where it is, on a card
+ * that is read-only for example, is copied to the app's folder and goes on
+ * there, until it can go back. */
 
 enum { NEXT_TO_ROM, APP_STORAGE, CUSTOM_FOLDER };
 
@@ -300,10 +302,10 @@ int saves_folder(const char *address, const char *storage, char *path, size_t si
 
 /* --- the folders of a game --- */
 
-static int is_writable_folder(const char *path)
+static int is_folder(const char *path)
 {
     struct stat info;
-    return stat(path, &info) == 0 && S_ISDIR(info.st_mode) && access(path, R_OK | W_OK | X_OK) == 0;
+    return stat(path, &info) == 0 && S_ISDIR(info.st_mode);
 }
 
 int saves_init(saves_t *saves, const char *home, const char *storage, const char *rom, const config_t *config)
@@ -327,41 +329,153 @@ int saves_init(saves_t *saves, const char *home, const char *storage, const char
         snprintf(folder, sizeof folder, "%.*s", slash == NULL ? 1 : slash == rom ? 1 : (int)(slash - rom),
                  slash == NULL ? "." : rom);
     }
-    if (folder[0] == 0 || !is_writable_folder(folder)) {
-        fprintf(stderr, "seedlessds: cannot write to the save folder %s, using %s\n", folder, saves->internal);
+    if (folder[0] == 0 || !is_folder(folder)) {
+        fprintf(stderr, "seedlessds: there is no save folder %s, using %s\n", folder, saves->internal);
         return 0;
     }
     if (*config->user_folder) {
         if (join(saves->target, sizeof saves->target, folder, config->user_folder) != 0)
             saves->target[0] = 0;
-        else if (mkdir(saves->target, 0755) != 0 && !is_writable_folder(saves->target))
+        else if (mkdir(saves->target, 0755) != 0 && !is_folder(saves->target))
             saves->target[0] = 0;
     } else {
         snprintf(saves->target, sizeof saves->target, "%s", folder);
     }
+    if (saves->target[0] == 0 || access(saves->target, W_OK | X_OK) != 0)
+        fprintf(stderr, "seedlessds: cannot write to the save folder %s, using %s\n", folder, saves->internal);
     return 0;
 }
 
+/* A copy of the app's that goes on from a file elsewhere has a note beside it
+ * that says what that file was: its size and a hash. While the file still is
+ * the same, the copy is newer. */
+#define NOTE_BYTES 48
+
+static int describe(const char *path, char text[NOTE_BYTES])
+{
+    uint8_t block[65536];
+    uint64_t hash = UINT64_C(0xCBF29CE484222325), size = 0;
+    ssize_t got;
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+
+    if (fd < 0)
+        return -1;
+    while ((got = read(fd, block, sizeof block)) > 0) {
+        for (ssize_t i = 0; i < got; i++)
+            hash = (hash ^ block[i]) * UINT64_C(0x100000001B3);
+        size += (uint64_t)got;
+    }
+    close(fd);
+    if (got < 0)
+        return -1;
+    snprintf(text, NOTE_BYTES, "%llu %016llx\n", (unsigned long long)size, (unsigned long long)hash);
+    return 0;
+}
+
+static int beside(char *path, const char *file, const char *ending)
+{
+    return snprintf(path, PATH_MAX, "%s%s", file, ending) < PATH_MAX ? 0 : -1;
+}
+
+static int has_note(const char *copy)
+{
+    char note[PATH_MAX];
+    return beside(note, copy, ".from") == 0 && access(note, F_OK) == 0;
+}
+
+static int goes_on_from(const char *copy, const char *path)
+{
+    char note[PATH_MAX], have[NOTE_BYTES] = "", want[NOTE_BYTES];
+
+    if (!has_note(copy) || beside(note, copy, ".from") != 0)
+        return 0;
+    int fd = open(note, O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return 0;
+    ssize_t length = read(fd, have, sizeof have - 1);
+    close(fd);
+    return length > 0 && describe(path, want) == 0 && strcmp(have, want) == 0;
+}
+
+static void write_note(const char *copy, const char *path)
+{
+    char note[PATH_MAX], text[NOTE_BYTES];
+
+    if (beside(note, copy, ".from") != 0 || describe(path, text) != 0)
+        return;
+    int fd = open(note, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0)
+        return;
+    int good = write(fd, text, strlen(text)) == (ssize_t)strlen(text) && fsync(fd) == 0;
+    if (close(fd) != 0 || !good)
+        unlink(note);
+    sync_folder_of(note);
+}
+
+/* The app's file makes room for another one, but stays as NAME.old. */
+static int set_aside(const char *own)
+{
+    char old[PATH_MAX], note[PATH_MAX];
+
+    if (beside(old, own, ".old") != 0 || beside(note, own, ".from") != 0 || rename(own, old) != 0)
+        return -1;
+    unlink(note);
+    fprintf(stderr, "seedlessds: another save or state is newer than %s, which is %s now\n", own, old);
+    return 0;
+}
+
+/* Lets the app's folder go on with the file at `path`. */
+static void take_copy(const char *path, const char *own)
+{
+    char parent[PATH_MAX], old[PATH_MAX];
+    int had = file_size(own) > 0;
+
+    if (had && goes_on_from(own, path))
+        return;
+    fprintf(stderr, "seedlessds: cannot write to %s, using %s\n", path, own);
+    snprintf(parent, sizeof parent, "%.*s", (int)(strrchr(own, '/') - own), own);
+    if (make_folders(parent) != 0 || (had && set_aside(own) != 0))
+        return;
+    if (copy_file(path, own) == 0)
+        write_note(own, path);
+    else if (had && beside(old, own, ".old") == 0)
+        rename(old, own);
+}
+
 /* The path of a file that the target folder has, or that is to be written
- * there. An app's own file that the target lacks is copied there first. */
+ * there. An app's own file that the target lacks, or that goes on from the
+ * target's, is copied there first. Returns -1 when the app's folder is the
+ * place for now. */
 static int place(const saves_t *saves, const char *name, const char *internal, char *path, size_t size)
 {
-    char parent[PATH_MAX];
+    char note[PATH_MAX];
     const char *file = strchr(name, '/') + 1;
 
     if (join(path, size, saves->target, file) != 0)
         return -1;
     off_t there = file_size(path), own = file_size(internal);
-    if (there <= 0 && own > 0 && copy_file(internal, path) != 0)
-        return -1;
-    if (there >= 0 && access(path, R_OK | W_OK) != 0) {
-        /* Play on with a copy and leave the file alone. */
-        fprintf(stderr, "seedlessds: cannot write to %s, using %s\n", path, internal);
-        snprintf(parent, sizeof parent, "%.*s", (int)(strrchr(internal, '/') - internal), internal);
-        if (own <= 0 && there > 0 && make_folders(parent) == 0)
-            copy_file(path, internal);
+    /* A state is written under another name in the folder first. */
+    if (access(saves->target, W_OK | X_OK) != 0 || (there >= 0 && access(path, R_OK | W_OK) != 0)) {
+        if (there > 0)
+            take_copy(path, internal);
         return -1;
     }
+    if (own <= 0)
+        return 0;
+    if (there <= 0)
+        return copy_file(internal, path);
+    if (!has_note(internal))
+        return 0;
+    if (!goes_on_from(internal, path)) {
+        set_aside(internal);
+        return 0;
+    }
+    if (copy_file(internal, path) != 0)
+        return -1;
+    fprintf(stderr, "seedlessds: %s is up to date again\n", path);
+    unlink(internal);
+    if (beside(note, internal, ".from") == 0)
+        unlink(note);
     return 0;
 }
 

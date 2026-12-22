@@ -23,6 +23,7 @@ STOP_SECONDS = 5
 MAGIC = struct.pack("<2I", 0x54455354, 0x54455354)
 BACKUP = bytes(0xA5 ^ (i * 17 & 0xFF) for i in range(16))  # rom/shared.h
 BACKUP_ADDRESS = 0x100
+SAVED_ADDRESS = 0x200  # Select saves a frame number here
 STATE_BYTES = 10000
 
 program, rom, swap_block, output = (os.path.abspath(p) for p in sys.argv[1:5])
@@ -52,6 +53,20 @@ def state_size(path):
 def save_is_good(path):
     data = read(path)
     return data is not None and data[BACKUP_ADDRESS:BACKUP_ADDRESS + 16] == BACKUP
+
+
+def saved_number(path):
+    data = read(path)
+    return struct.unpack_from("<I", data, SAVED_ADDRESS)[0] if data and len(data) > SAVED_ADDRESS + 4 else None
+
+
+def mark(path):
+    """Gives a save progress where the ROM does not write."""
+    data = bytearray(read(path))
+    data[0x40:0x48] = b"PROGRESS"
+    with open(path, "wb") as file:
+        file.write(data)
+    return bytes(data)
 
 
 def keys(*names):
@@ -132,7 +147,21 @@ class Game:
                     return None
             memory.seek(self.block)
             names = ("magic9", "magic7", "frames9", "frames7", "passed9", "failed9", "passed7", "failed7", "keys")
-            return dict(zip(names, struct.unpack("<9I", memory.read(36))))
+            values = struct.unpack("<39I", memory.read(39 * 4))
+            return {**dict(zip(names, values)), "saved": values[38]}
+
+    def save_in_game(self, path):
+        """Presses Select, which is Q here. The core writes the file a second
+        later, so it must not be there yet."""
+        if not check(self.shared() is not None, f"{self.name}: the game's memory is found"):
+            return 0
+        subprocess.run(["xdotool", "keydown", "q"], check=True)
+        good = self.wait_for(lambda: self.shared()["saved"] != 0, 3)
+        early = saved_number(path)
+        saved = self.shared()["saved"]
+        subprocess.run(["xdotool", "keyup", "q"], check=True)
+        check(good and early != saved, f"{self.name}: the game saves ({saved}, {early} in the file)")
+        return saved
 
     def stop(self, number=signal.SIGTERM):
         began = time.monotonic()
@@ -168,7 +197,8 @@ def settings(home, name, values):
                    + "\n".join(lines) + "\n</map>\n")
 
 
-HOTKEYS = [("s_1", "int", 136), ("s_2", "int", 132), ("s_3", "int", 134), ("s_4", "int", 137)]
+HOTKEYS = [("s_1", "int", 136), ("s_2", "int", 132), ("s_3", "int", 134), ("s_4", "int", 137),
+           ("_KeyMapVer", "int", 2), ("k_11", "int", 45)]
 
 
 def test_play():
@@ -265,20 +295,19 @@ def test_stops():
     roms = os.path.join(output, "play.roms")
     game_path = os.path.join(roms, "Smoke (Test).nds")
     save = os.path.join(roms, "Smoke (Test).dsv")
-    marked = bytearray(read(save))
-    marked[0x40:0x48] = b"PROGRESS"  # the ROM does not write there
-    with open(save, "wb") as file:
-        file.write(marked)
+    marked = mark(save)
     for number, delay in enumerate((0, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8, 1.5)):
         game = Game(f"stop-{number}", game_path, home=os.path.join(output, "play.home"))
         game.wait_for(" with ")  # the window is there
         time.sleep(delay)
         game.stop()
-        check(read(save) == bytes(marked), f"stop-{number}: the save is whole after {delay} s")
-    for number in (signal.SIGINT, signal.SIGHUP):
+        check(read(save) == marked, f"stop-{number}: the save is whole after {delay} s")
+    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         game = Game(f"signal-{number}", game_path, home=os.path.join(output, "play.home"))
-        game.runs()
+        saved = game.save_in_game(save) if game.runs() else 0
         game.stop(number)
+        check(saved and saved_number(save) == saved, f"signal-{number}: a save just before the end is in the file")
+        check(read(save)[0x40:0x48] == b"PROGRESS", f"signal-{number}: with what was there")
 
 
 def test_blocked():
@@ -287,7 +316,10 @@ def test_blocked():
     game_path = os.path.join(roms, "game.nds")
     shutil.copy(rom, game_path)
     block = os.path.join(output, "block")
-    game = Game("blocked", game_path, env={"LD_PRELOAD": swap_block, "SWAP_BLOCK": block})
+    save = os.path.join(roms, "game.dsv")
+    home = folder("blocked.home")
+    settings(home, "keymap", HOTKEYS)
+    game = Game("blocked", game_path, env={"LD_PRELOAD": swap_block, "SWAP_BLOCK": block}, home=home)
     if not game.runs():
         game.stop()
         return
@@ -303,11 +335,13 @@ def test_blocked():
     check(game.wait_for("goes on", 3), "blocked: it goes on")
     time.sleep(1)
     check(game.shared()["frames9"] > frames + 30, "blocked: and runs")
+    saved = game.save_in_game(save)
     open(block, "w").close()
     time.sleep(1)
+    check(saved_number(save) != saved, "blocked: the save waits with the game")
     game.stop()
     os.remove(block)
-    check(save_is_good(os.path.join(roms, "game.dsv")), "blocked: the save is there")
+    check(save_is_good(save) and saved_number(save) == saved, "blocked: the save is there")
 
 
 def test_settings():
@@ -341,17 +375,31 @@ def test_settings():
 
 
 def test_read_only():
-    """A card that cannot be written to."""
-    roms = folder("fixed.roms")
-    game_path = os.path.join(roms, "game.nds")
+    """A card that cannot be written to, with a save on it, and that can again."""
+    roms, home = folder("fixed.roms"), folder("fixed.home")
+    game_path, save = os.path.join(roms, "game.nds"), os.path.join(roms, "game.dsv")
+    copy = os.path.join(home, ".config/seedlessds/user/backup/game.dsv")
+    settings(home, "keymap", HOTKEYS)
     shutil.copy(rom, game_path)
+    shutil.copy(os.path.join(output, "play.roms/Smoke (Test).dsv"), save)
+    marked = mark(save)
     os.chmod(roms, 0o555)
-    game = Game("fixed", game_path, home=folder("fixed.home"))
+    saved = 0
+    for name in ("fixed-1", "fixed-2"):
+        game = Game(name, game_path, home=home)
+        saved = game.save_in_game(copy) if game.runs() else 0
+        game.stop()
+        check(saved and saved_number(copy) == saved and read(copy)[0x40:0x48] == b"PROGRESS",
+              f"{name}: the game goes on from the card's save in the app's folder")
+        check(read(save) == marked, f"{name}: the card's save is as it was")
+    os.chmod(roms, 0o755)
+    game = Game("fixed-3", game_path, home=home)
     if game.runs():
         time.sleep(1.5)
     game.stop()
-    os.chmod(roms, 0o755)
-    check(save_is_good(os.path.join(game.data, "user/backup/game.dsv")), "fixed: the save is in the app's folder")
+    check(saved_number(save) == saved and read(save)[0x40:0x48] == b"PROGRESS",
+          "fixed-3: what was played is on the card again")
+    check(not os.path.exists(copy), "fixed-3: and not in the app's folder")
 
 
 def test_bad_files():

@@ -92,13 +92,13 @@ static void sleep_ms(int ms)
 static int wait_ms(int ms)
 {
     struct timespec until;
-    clock_gettime(CLOCK_REALTIME, &until);
+    clock_gettime(CLOCK_MONOTONIC, &until);
     until.tv_nsec += ms * 1000000L;
     if (until.tv_nsec >= 1000000000L) {
         until.tv_nsec -= 1000000000L;
         until.tv_sec++;
     }
-    return sem_timedwait(&wake, &until) == 0;
+    return sem_clockwait(&wake, CLOCK_MONOTONIC, &until) == 0;
 }
 
 static void wake_up(void)

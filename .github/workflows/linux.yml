@@ -52,7 +52,7 @@ jobs:
         run: |
           sudo unshare -n -- sudo -u "$(id -un)" cmake -S linux -B build -G Ninja \
             -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14 \
-            -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+            -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=ON \
             -DSEEDLESS_PLATFORM=linux -DSEEDLESS_THIRD_PARTY_DIR="$PWD/third-party-dl" -DSEEDLESS_PGO=OFF \
             -DSEEDLESS_TESTS=ON
           sudo unshare -n -- sudo -u "$(id -un)" cmake --build build > build.log 2>&1 ||

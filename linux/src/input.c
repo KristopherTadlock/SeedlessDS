@@ -120,6 +120,14 @@ static pad_t *find_pad(input_t *input, SDL_JoystickID id)
     return NULL;
 }
 
+/* What lasts as long as its key is held ends with a pad that goes. */
+static void let_go(const input_t *input, const pad_t *pad)
+{
+    for (size_t i = 0; i < input_element_count; i++)
+        if (pad->elements & BIT(i) && input->map->special[SPECIAL_MICROPHONE_NOISE] == input_elements[i].code)
+            input->special(input->user, SPECIAL_MICROPHONE_NOISE, 0);
+}
+
 /* The keys a pad holds go with it. Their functions do not run. */
 static void remove_pad(pad_t *pad)
 {
@@ -266,8 +274,10 @@ int input_event(input_t *input, const SDL_Event *event, const screens_t *screens
         return 0;
     case SDL_CONTROLLERDEVICEREMOVED:
         pad = find_pad(input, event->cdevice.which);
-        if (pad != NULL)
+        if (pad != NULL) {
+            let_go(input, pad);
             remove_pad(pad);
+        }
         return pad != NULL;
     case SDL_CONTROLLERBUTTONDOWN:
     case SDL_CONTROLLERBUTTONUP:

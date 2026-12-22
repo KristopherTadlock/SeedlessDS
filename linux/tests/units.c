@@ -395,6 +395,7 @@ static void test_pads(void)
     keymap_read(&map, &none);
     map.special[SPECIAL_FAST_FORWARD] = 104;    /* the left trigger */
     map.special[SPECIAL_SWAP_SCREENS] = 107;    /* the right stick's button */
+    map.special[SPECIAL_MICROPHONE_NOISE] = 106; /* the left stick's */
     memset(specials, 0, sizeof specials);
 
     /* no pad */
@@ -463,10 +464,16 @@ static void test_pads(void)
     input_state(&input, &state);
     CHECK_NUMBER(state.keys_mask, 0);
 
-    /* one goes with a button held */
+    /* one goes with buttons held: the noise ends with it, nothing is toggled */
+    SDL_JoystickSetVirtualButton(second, SDL_CONTROLLER_BUTTON_LEFTSTICK, 1);
+    SDL_JoystickSetVirtualButton(second, SDL_CONTROLLER_BUTTON_RIGHTSTICK, 1);
+    keys_now();
+    memset(specials, 0, sizeof specials);
     SDL_JoystickClose(second);
     SDL_JoystickDetachVirtual(second_device);
     CHECK_NUMBER(keys_now(), 1 << 4);
+    CHECK_NUMBER(specials[SPECIAL_MICROPHONE_NOISE * 2], 1);
+    CHECK_NUMBER(specials[SPECIAL_SWAP_SCREENS * 2], 0);
     input_close(&input);
 
     /* _AnalogTriggers off: keys of their own, past half */
@@ -654,7 +661,38 @@ static void test_saves(void)
         chmod(at("roms"), 0555);
         start(&saves, &config, 0, "");
         CHECK_TEXT(resolve(&saves, "User/backup/game.dsv"), at("home/user/backup/game.dsv"));
+        CHECK_TEXT(get(at("home/user/backup/game.dsv")), "played");
         chmod(at("roms"), 0755);
+
+        /* it can be written again: what was played goes back */
+        CHECK_TEXT(resolve(&saves, "User/backup/game.dsv"), at("roms/game.dsv"));
+        CHECK_TEXT(get(at("roms/game.dsv")), "played");
+        CHECK(access(at("home/user/backup/game.dsv"), F_OK) != 0);
+        CHECK(access(at("home/user/backup/game.dsv.from"), F_OK) != 0);
+
+        /* a folder that cannot be written to, with a save and a state, and an
+         * older save in the app's folder */
+        put("roms/game_8.dss", "state");
+        put("home/user/backup/game.dsv", "unrelated");
+        chmod(at("roms"), 0555);
+        start(&saves, &config, 0, "");
+        CHECK_TEXT(get(resolve(&saves, "User/backup/game.dsv")), "played");
+        CHECK_TEXT(resolve(&saves, "User/backup/game.dsv"), at("home/user/backup/game.dsv"));
+        CHECK_TEXT(get(at("home/user/backup/game.dsv.old")), "unrelated");
+        CHECK_TEXT(get(resolve(&saves, "User/savestates/game_8.dss")), "state");
+        /* the temporary file is where the slot is */
+        CHECK_TEXT(resolve(&saves, "User/savestates/_savestate_temp.dss"),
+                   at("home/user/savestates/_savestate_temp.dss"));
+        put("home/user/backup/game.dsv", "played more");
+        chmod(at("roms"), 0755);
+
+        /* the card's save was changed elsewhere since: it stays, and so does the copy */
+        put("roms/game.dsv", "from another device");
+        CHECK_TEXT(get(resolve(&saves, "User/backup/game.dsv")), "from another device");
+        CHECK_TEXT(get(at("home/user/backup/game.dsv.old")), "played more");
+        CHECK(access(at("home/user/backup/game.dsv"), F_OK) != 0);
+        CHECK_TEXT(get(resolve(&saves, "User/savestates/game_8.dss")), "state");
+        CHECK_TEXT(resolve(&saves, "User/savestates/game_8.dss"), at("roms/game_8.dss"));
     } else {
         printf("units: root writes everywhere, so read-only folders are not tested\n");
     }
