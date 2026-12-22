@@ -6,12 +6,9 @@
 
 namespace ra {
 
-constexpr int SOUND_RATE = 44100;
-std::vector<int16_t> unlock_samples();
+std::vector<int16_t> unlock_samples(unsigned rate);
 
-// Plays it over the game, from any thread, and returns at once. The device of
-// the game is not touched: SDL opens a second one until the sound is over.
+// Plays it over the game, from the client's thread, and returns at once.
 void play_unlock();
-void stop_sound();
 
 }

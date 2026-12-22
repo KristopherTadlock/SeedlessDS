@@ -7,7 +7,7 @@ target_link_libraries(seedless_ra_units PRIVATE seedless_parts seedless_ui seedl
 seedless_target(seedless_ra_units)
 target_include_directories(seedless_ra_units PRIVATE ../ui ../../ra)
 add_test(NAME ra-units COMMAND seedless_ra_units "${CMAKE_CURRENT_BINARY_DIR}/units")
-set_tests_properties(ra-units PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+set_tests_properties(ra-units PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 
 # libcurl's side of ra.h
 add_executable(seedless_ra_http http.cpp "${CMAKE_SOURCE_DIR}/ra/http_curl.cpp")
@@ -26,5 +26,5 @@ foreach(language en zh)
     add_test(NAME ra-session-${language}
         COMMAND seedless_ra_session "${CMAKE_CURRENT_BINARY_DIR}/session-${language}")
     set_tests_properties(ra-session-${language} PROPERTIES TIMEOUT 300
-        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;LC_ALL=;LC_MESSAGES=;LANG=${language}.UTF-8")
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;LC_ALL=;LC_MESSAGES=;LANG=${language}.UTF-8")
 endforeach()

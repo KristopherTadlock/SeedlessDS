@@ -1046,7 +1046,6 @@ static void stop()
         take_news(); // a token that has just come
     }
     s.files.stop(FILES_MS);
-    stop_sound();
     layer_stop();
     settings_rows_stop();
     forget_pictures();

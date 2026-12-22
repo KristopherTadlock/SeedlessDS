@@ -144,7 +144,7 @@ static Answer answer(const Request &request)
         const int id = atoi(value(request.post, "a").c_str());
         known.insert(id);
         out.body = "{\"Success\":true,\"Score\":1234567,\"SoftcoreScore\":61,\"AchievementID\":" + std::to_string(id)
-            + ",\"AchievementsRemaining\":3}";
+            + ",\"AchievementsRemaining\":" + std::to_string(5 - known.size() + known.count(5)) + "}";
     } else {
         out.body = "{\"Success\":true}";
     }

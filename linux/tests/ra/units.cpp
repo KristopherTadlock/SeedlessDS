@@ -22,7 +22,11 @@
 namespace fs = std::filesystem;
 using namespace ra;
 
-extern "C" void *nds_main_ram(nds_t *) { return nullptr; }
+extern "C" {
+void *nds_main_ram(nds_t *) { return nullptr; }
+unsigned audio_rate(void) { return 0; }
+void audio_add(const int16_t *, size_t) { }
+}
 
 static std::string home;
 
@@ -185,7 +189,7 @@ static void test_png()
 
 static void test_sound()
 {
-    const std::vector<int16_t> samples = unlock_samples();
+    const std::vector<int16_t> samples = unlock_samples(44100);
     CHECK_EQUAL(samples.size(), 5733u + 11466u); // 0.13 and 0.26 seconds
     int peak = 0;
     for (int16_t sample : samples)

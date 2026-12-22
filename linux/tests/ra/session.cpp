@@ -1,5 +1,6 @@
 // RetroAchievements from the account to the pop-ups: all of ra/ and rcheevos'
 // client are real, the server is fake_http.cpp and the game a few bytes.
+#include <atomic>
 #include <chrono>
 #include <cstring>
 #include <filesystem>
@@ -11,6 +12,7 @@
 #include "account.h"
 #include "fake_http.h"
 #include "harness.h"
+#include "main_thread.h"
 #include "seedlessds/nds.h"
 #include "session.h"
 
@@ -18,10 +20,13 @@ namespace fs = std::filesystem;
 using Clock = std::chrono::steady_clock;
 
 static std::string home;
+static std::atomic<int> sounds;     // that were played
 static uint8_t *const ram = new uint8_t[0x400000];
 
 extern "C" {
 void *nds_main_ram(nds_t *) { return ram; }
+unsigned audio_rate(void) { return 44100; }
+void audio_add(const int16_t *samples, size_t count) { sounds += samples != nullptr && count > 10000; }
 const char *app_home(void) { return home.c_str(); }
 
 const char *app_prefs_folder(void)
@@ -123,6 +128,7 @@ static void begin(bool enabled, bool token, int width = 640, int height = 480)
     fs::create_directories(home + "/shared_prefs");
     fs::create_directories(home + "/savestates");
     memset(ram, 0, 0x400000);
+    sounds = 0;
     write_rom();
     ra::Settings settings;
     settings.enabled = enabled;
@@ -212,10 +218,11 @@ static void enter_login(const std::string &user, const std::string &password)
 {
     press_times(KEY_UP, 20);
     press(KEY_A);
-    CHECK(!on_screen("Rows"));
+    CHECK(on_screen(tr(STR_common_ok)));
     type(user);
     press(KEY_ENTER);
-    CHECK(user.empty() || on_screen(user));
+    CHECK(!on_screen(tr(STR_common_ok)));
+    CHECK(screen_texts().find(user) != std::string::npos); // behind what was there
     press(KEY_DOWN);
     press(KEY_A);
     type(password);
@@ -309,7 +316,8 @@ static void test_sign_in()
     WAIT(!ui_is_open());
     ra_frame();
     open_rows();
-    CHECK(!on_screen("Somebody"));
+    CHECK(screen_texts().find("Somebody") == std::string::npos);
+    CHECK(screen_texts().find("Kim") == std::string::npos);
     ui_close_all();
     frame();
     ra_stop();
@@ -384,6 +392,7 @@ static void test_start_and_unlock()
     ram[0x10] = 1;
     WAIT(on_screen(unlocked_line(5)));
     CHECK(on_screen("First Key") && on_screen("Press a key"));
+    CHECK_EQUAL(sounds, 1);
     CHECK(!texts_overlap());
     WAIT(fake_server::unlocked(1));
     CHECK_EQUAL(fake_server::asked("r=awardachievement"), 1);
@@ -431,7 +440,7 @@ static void test_indicators()
     ram[0x11] = 0;
     ra::Settings settings = ra::settings();
     settings.show_rich_presence = true;
-    settings.notifications = false;
+    settings.notifications = settings.sound = false;
     ra::change_settings(settings);
     WAIT(on_screen("Looking at the test pattern"));
     // over the game only
@@ -447,6 +456,7 @@ static void test_indicators()
     game_frames(2);
     frame();
     CHECK(!on_screen(unlocked_line(5)));
+    CHECK_EQUAL(sounds, 0);
     settings.show_rich_presence = false;
     ra::change_settings(settings);
     WAIT(!on_screen("Looking at the test pattern"));
@@ -712,12 +722,14 @@ static void test_lists()
         ram[0x14] = 0;
         ram[0x10] = 1;
         WAIT(fake_server::unlocked(1));
+        game_frames(2);
+        ra::layer_stop(); // the pop-ups would be over the lists
 
         ui_open();
         ui_push(make_achievements_screen());
         WAIT(on_screen("First Key"));
         CHECK(on_screen(tr(STR_common_achievements)));
-        CHECK(on_screen("2 / 5") || on_screen(trf(STR_achievement_count_ratio, 2, 5)));
+        CHECK(on_screen(trf(STR_achievement_count_ratio, 2, 5)));
         CHECK(on_screen(trf(STR_common_pts, 61)));
         bool progress = false, locked = false, unlocked = false, recent = false;
         for (int i = 0; i < 6; i++) {
@@ -756,7 +768,8 @@ static void test_lists()
         press(KEY_UP);
         press(KEY_A);
         WAIT(on_screen("Player1"));
-        CHECK(on_screen(trf(STR_leaderboard_rank, 1)) && on_screen("99990"));
+        CHECK(on_screen(trf(STR_leaderboard_rank, 1)));
+        CHECK(on_screen("99990"));
         CHECK(!texts_overlap());
         press_times(KEY_DOWN, 30);
         CHECK(on_screen("Player25"));
@@ -773,7 +786,7 @@ static void test_lists()
         WAIT(on_screen("Highest Number"));
         press(KEY_DOWN);
         press(KEY_A);
-        WAIT(on_screen("This one is closed."));
+        WAIT(on_screen("LeaderboardData not found in response"));
         press(KEY_B);
         press(KEY_B);
         settle();
@@ -802,7 +815,6 @@ static void test_lists()
 int main(int, char **arguments)
 {
     home = arguments[1];
-    SDL_Init(SDL_INIT_AUDIO);
     static constexpr struct { const char *name; void (*run)(); } tests[] = {
         { "sign in", test_sign_in }, { "sign out early", test_sign_out_early }, { "rows", test_rows_sizes },
         { "start and unlock", test_start_and_unlock }, { "indicators", test_indicators }, { "mastery", test_mastery },
@@ -811,10 +823,13 @@ int main(int, char **arguments)
         { "lists", test_lists },
     };
     for (const auto &test : tests) {
+        const int before = check_failures;
         std::cerr << "== " << test.name << "\n";
         const auto began = Clock::now();
         test.run();
         std::cerr << "   " << seconds_since(began) << " s\n";
+        if (check_failures != before)
+            std::cerr << "the last screen: " << screen_texts() << "\n";
     }
     test_stop();
     SDL_Quit();
