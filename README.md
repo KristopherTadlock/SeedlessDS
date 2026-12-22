@@ -139,9 +139,22 @@ For the signed release (`com.seedlessds.app`), configure `MELONDS_KEYSTORE`, `ME
 
 On Windows, use `gradlew.bat` with the same arguments. APKs are written under `app/build/outputs/apk/`. Keep signing credentials and the release keystore outside version control. The tracked debug keystore is only for debug builds.
 
+### Linux
+
+[linux](linux) is an SDL2 program for ARM64 Linux that runs one game full screen: `seedlessds GAME`. It reads the settings files of the Android app from `~/.config/seedlessds` and has no screens of its own yet. It needs GCC or Clang, CMake, SDL2, OpenGL ES 2 and zlib:
+
+```sh
+git submodule update --init --recursive core
+cmake -S linux -B build -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build
+sudo cmake --install build
+```
+
+[linux/CMakeLists.txt](linux/CMakeLists.txt) describes the options for a build without network and for the tests.
+
 ## Roadmap
 
-The reconstructed core is now built from source. Future work includes broader compatibility testing, performance improvements and continued refinement of the Android interface. A Linux frontend remains a future direction; there is no released Linux application in this repository.
+The reconstructed core is now built from source. Future work includes broader compatibility testing, performance improvements and continued refinement of the Android interface. The Linux program needs the app's library and menus; there is no released Linux application in this repository.
 
 ## Credits and distribution
 

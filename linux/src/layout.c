@@ -1,0 +1,109 @@
+#include <math.h>
+#include <string.h>
+
+#include "seedless.h"
+
+/* DsGlView's screen maths, with its float arithmetic. Layouts other than 0
+ * (side by side) and 1 (large and small) show as 0 until the app's own screens
+ * are here to choose them. The app shows one screen for a Dual Screen preset
+ * only while a second display is attached, which never happens here, so the
+ * presets and _RotationMode change nothing. */
+
+#define DS_WIDTH 256.0f
+#define DS_HEIGHT 192.0f
+
+static void fit(const settings_t *settings, float room_width, float room_height, float *width, float *height)
+{
+    const float aspect = DS_WIDTH / DS_HEIGHT;
+    if (room_width / room_height > aspect) {
+        *width = room_height * aspect;
+        *height = room_height;
+    } else {
+        *width = room_width;
+        *height = room_width / aspect;
+    }
+    if (settings->integer_scale) {
+        float factor = fmaxf(floorf(*width / DS_WIDTH), 1.0f);
+        *width = DS_WIDTH * factor;
+        *height = DS_HEIGHT * factor;
+    }
+}
+
+static rect_t move(rect_t r, float width, float height, const nudge_t *nudge)
+{
+    float center_x = width / 2, center_y = height / 2;
+    return (rect_t){
+        .x = center_x + (r.x - center_x) * nudge->scale + nudge->x * width,
+        .y = center_y + (r.y - center_y) * nudge->scale + nudge->y * height,
+        .w = r.w * nudge->scale,
+        .h = r.h * nudge->scale,
+    };
+}
+
+void layout_screens(const settings_t *settings, const nudge_t *top, const nudge_t *bottom,
+                    int width, int height, screens_t *screens)
+{
+    const float w = (float)width, h = (float)height;
+    rect_t first, second;
+    float sw, sh;
+
+    memset(screens, 0, sizeof *screens);
+    if (width <= 0 || height <= 0)
+        return;
+
+    if (settings->dual_screen_preset == 0 && settings->single_screen) {
+        fit(settings, w, h, &sw, &sh);
+        first = (rect_t){ (w - sw) / 2, (h - sh) / 2, sw, sh };
+        if ((settings->single_bottom != 0) != (settings->swap_screens != 0))
+            screens->bottom = move(first, w, h, bottom);
+        else
+            screens->top = move(first, w, h, top);
+        return;
+    }
+
+    if (settings->layout == 1) {
+        fit(settings, w * 0.72f, h, &sw, &sh);
+        first = (rect_t){ 0, (h - sh) / 2, sw, sh };
+        sw = w * 0.24f;
+        sh = sw / (DS_WIDTH / DS_HEIGHT);
+        second = (rect_t){ w - sw - 8, h - sh - 8, sw, sh };
+    } else {
+        const float half = w / 2;
+        fit(settings, half, h, &sw, &sh);
+        first = (rect_t){ (half - sw) / 2, (h - sh) / 2, sw, sh };
+        second = first;
+        second.x += half;
+    }
+    screens->top = move(settings->swap_screens ? second : first, w, h, top);
+    screens->bottom = move(settings->swap_screens ? first : second, w, h, bottom);
+}
+
+static void quad(const rect_t *r, float width, float height, float out[12])
+{
+    float left = r->x / width * 2 - 1;
+    float right = (r->x + r->w) / width * 2 - 1;
+    float up = 1 - r->y / height * 2;
+    float down = 1 - (r->y + r->h) / height * 2;
+    const float vertices[12] = { left, up, left, down, right, down, left, up, right, down, right, up };
+    memcpy(out, vertices, sizeof vertices);
+}
+
+void layout_vertices(const screens_t *screens, int width, int height, float vertices[24])
+{
+    quad(&screens->top, (float)width, (float)height, vertices);
+    quad(&screens->bottom, (float)width, (float)height, vertices + 12);
+}
+
+int layout_touch(const screens_t *screens, float x, float y, int *touch_x, int *touch_y)
+{
+    const rect_t *r = &screens->bottom;
+    if (r->w <= 0 || r->h <= 0)
+        return 0;
+    x = (x - r->x) / r->w;
+    y = (y - r->y) / r->h;
+    if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1))
+        return 0;
+    *touch_x = (int)(x * 255);
+    *touch_y = (int)(y * 191);
+    return 1;
+}

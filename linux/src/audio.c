@@ -1,0 +1,91 @@
+#include <stdio.h>
+
+#include "seedless.h"
+
+/* The core's sound and microphone on SDL. The core asks for them from its own
+ * thread. Without a device the game goes on without sound. */
+
+#define OUTPUT_FRAMES 512               /* 12 ms */
+#define MICROPHONE_BACKLOG_MS 100
+
+static SDL_AudioDeviceID output;
+static SDL_AudioDeviceID microphone;
+static unsigned microphone_rate;
+static nds_audio_fill_fn fill_samples;
+static void *fill_user;
+
+static void SDLCALL fill(void *user, Uint8 *samples, int bytes)
+{
+    (void)user;
+    fill_samples(fill_user, samples, (size_t)bytes / (2 * sizeof(int16_t)));
+}
+
+static int audio_open(void *user, unsigned rate, unsigned channels, nds_audio_fill_fn fn, void *fn_user)
+{
+    SDL_AudioSpec spec = {
+        .freq = (int)rate, .format = AUDIO_S16SYS, .channels = (Uint8)channels, .samples = OUTPUT_FRAMES,
+        .callback = fill,
+    };
+    (void)user;
+    if (channels != 2 || SDL_WasInit(SDL_INIT_AUDIO) == 0)
+        return -1;
+    fill_samples = fn;
+    fill_user = fn_user;
+    output = SDL_OpenAudioDevice(NULL, 0, &spec, NULL, 0);
+    if (output == 0) {
+        fprintf(stderr, "seedlessds: cannot open the sound device: %s\n", SDL_GetError());
+        return -1;
+    }
+    SDL_PauseAudioDevice(output, 0);
+    return 0;
+}
+
+static void audio_close(void *user)
+{
+    (void)user;
+    if (output != 0)
+        SDL_CloseAudioDevice(output);
+    output = 0;
+}
+
+static int microphone_open(void *user, unsigned rate)
+{
+    SDL_AudioSpec spec = { .freq = (int)rate, .format = AUDIO_S16SYS, .channels = 1, .samples = OUTPUT_FRAMES };
+    (void)user;
+    /* a device without a microphone is not worth a message */
+    if (SDL_WasInit(SDL_INIT_AUDIO) == 0 || SDL_GetNumAudioDevices(1) == 0)
+        return -1;
+    microphone = SDL_OpenAudioDevice(NULL, 1, &spec, NULL, 0);
+    if (microphone == 0)
+        return -1;
+    microphone_rate = rate;
+    SDL_PauseAudioDevice(microphone, 0);
+    return 0;
+}
+
+static int64_t microphone_read(void *user, void *samples, int64_t frames)
+{
+    (void)user;
+    if (microphone == 0 || frames <= 0)
+        return 0;
+    /* The game reads at its own pace: drop what is too old to be of use. */
+    if (SDL_GetQueuedAudioSize(microphone) > microphone_rate * MICROPHONE_BACKLOG_MS / 1000 * sizeof(int16_t))
+        SDL_ClearQueuedAudio(microphone);
+    return SDL_DequeueAudio(microphone, samples, (Uint32)frames * sizeof(int16_t)) / sizeof(int16_t);
+}
+
+static void microphone_close(void *user)
+{
+    (void)user;
+    if (microphone != 0)
+        SDL_CloseAudioDevice(microphone);
+    microphone = 0;
+}
+
+const nds_platform_audio_t audio_callbacks = {
+    .open = audio_open,
+    .close = audio_close,
+    .mic_open = microphone_open,
+    .mic_read = microphone_read,
+    .mic_close = microphone_close,
+};
