@@ -52,6 +52,13 @@ static double wait_for(const std::string &name, double seconds)
 int main(int, char **arguments)
 {
     const std::string server = arguments[1], closed = arguments[2];
+    if (arguments[3] != nullptr) {
+        // main() ends while nobody could wait for the client: ra_stop() of a stuck one
+        request("open", server + "/hang");
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        std::cout << "left with a request that is open\n";
+        return 0;
+    }
     ra_http->done(); // nothing was asked for
     ra_http->cancel_all();
 

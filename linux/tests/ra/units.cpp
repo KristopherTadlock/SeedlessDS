@@ -1,5 +1,6 @@
 // The parts of ra/ that need neither a server nor a game.
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -7,6 +8,8 @@
 #include <fstream>
 #include <thread>
 
+#include <dirent.h>
+#include <dlfcn.h>
 #include <sys/stat.h>
 
 #include "account.h"
@@ -26,6 +29,29 @@ extern "C" {
 void *nds_main_ram(nds_t *) { return nullptr; }
 unsigned audio_rate(void) { return 0; }
 void audio_add(const int16_t *, size_t) { }
+}
+
+// A card with a bad place: the folder ends with an error after some names. The
+// C++ library asks these two in place of the system's.
+static int names_left = -1, bad_reads;
+
+template <typename Entry>
+static Entry *next_name(const char *function, DIR *folder)
+{
+    if (names_left == 0) {
+        bad_reads++;
+        errno = EIO;
+        return nullptr;
+    }
+    if (names_left > 0)
+        names_left--;
+    return reinterpret_cast<Entry *(*)(DIR *)>(dlsym(RTLD_NEXT, function))(folder);
+}
+
+#define EXPORT __attribute__((visibility("default")))
+extern "C" {
+EXPORT struct dirent *readdir(DIR *folder) { return next_name<struct dirent>("readdir", folder); }
+EXPORT struct dirent64 *readdir64(DIR *folder) { return next_name<struct dirent64>("readdir64", folder); }
 }
 
 static std::string home;
@@ -185,6 +211,33 @@ static void test_png()
     CHECK_EQUAL(image.width, 2);
 }
 
+static void test_tidy()
+{
+    const std::string folder = home + "/pictures";
+    fs::create_directories(folder);
+    const auto first = fs::file_time_type::clock::now() - std::chrono::hours(48);
+    for (int i = 0; i < 1502; i++) {
+        const std::string path = folder + "/" + std::to_string(i) + ".png";
+        write(path, "x");
+        fs::last_write_time(path, first + std::chrono::seconds(i));
+    }
+    auto count = [&] { return std::distance(fs::directory_iterator(folder), fs::directory_iterator()); };
+    for (int names : { 0, 1, 700 }) {
+        names_left = names;
+        bad_reads = 0;
+        tidy_pictures(folder); // an exception here would end the program
+        names_left = -1;
+        CHECK(bad_reads > 0);
+        CHECK_EQUAL(count(), 1502);
+    }
+    tidy_pictures(home + "/none");
+    tidy_pictures(folder);
+    CHECK_EQUAL(count(), 1000);
+    CHECK(!fs::exists(folder + "/501.png") && fs::exists(folder + "/502.png"));
+    tidy_pictures(folder);
+    CHECK_EQUAL(count(), 1000);
+}
+
 // --- the sound and the thread ---
 
 static void test_sound()
@@ -235,6 +288,7 @@ int main(int, char **arguments)
     test_host();
     test_picture_names();
     test_png();
+    test_tidy();
     test_sound();
     test_worker();
     return check_result("ra-units");

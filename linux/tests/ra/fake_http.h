@@ -17,6 +17,8 @@ enum Mode {
 void reset();                       // as a new one: nobody has unlocked anything new
 void set_mode(Mode mode);
 void set_game(bool known, bool achievements = true);
+// Requests with this text wait as in SILENT; "" for none.
+void hold(const std::string &text);
 // for what is waiting in SILENT: nothing, or the answer after all
 void time_out();
 void answer_late();

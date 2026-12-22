@@ -71,7 +71,9 @@ struct Http {
     std::vector<Answer> cancelled; // of a thread that is gone
 };
 }
-static Http http;
+// It is never destroyed: the client's thread may outlive main() when it is stuck
+// at the end, and a thread that nobody has joined would end the program there.
+static Http &http = *new Http;
 
 static size_t keep(char *data, size_t, size_t size, void *user)
 {

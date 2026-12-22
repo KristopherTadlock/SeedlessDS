@@ -37,6 +37,10 @@ with socket.socket() as closed:
                           check=False, timeout=120, capture_output=True, text=True)
 print(code.stdout + code.stderr, f"{time.monotonic() - began:.1f} s")
 failures = []
+left = subprocess.run([sys.argv[1], server.host, "", "leave"], check=False, timeout=30, capture_output=True, text=True)
+print(left.stdout + left.stderr)
+if left.returncode != 0 or "left with" not in left.stdout:
+    failures.append(f"an end with a request that is open gives {left.returncode}")
 if code.returncode != 0:
     failures.append(f"it ends with {code.returncode}")
 if "SECRET" in code.stdout + code.stderr:

@@ -140,14 +140,16 @@ static void notice(Notice item)
     s.news = true;
 }
 
+// For the client's thread: only that one knows whether a list is shown.
 static void no_game(State &state)
 {
     state.title.clear();
     state.picture.clear();
     state.total = state.unlocked = 0;
     state.has_leaderboards = false;
-    state.achievements = nullptr;
-    state.leaderboards = nullptr;
+    // An open screen waits for a list: an empty one says that there is none.
+    state.achievements = c->lists ? std::make_shared<const std::vector<Bucket>>() : nullptr;
+    state.leaderboards = c->lists ? std::make_shared<const std::vector<LeaderboardBucket>>() : nullptr;
     state.entries = nullptr;
     state.entries_failed = false;
 }
@@ -745,16 +747,16 @@ const Settings &settings()
     return s.settings;
 }
 
-void change_settings(const Settings &changed)
+bool change_settings(const Settings &changed)
 {
     load_files();
     const bool before = s.settings.enabled;
     s.settings = changed;
-    save_settings(app_prefs_folder(), changed);
+    const bool saved = save_settings(app_prefs_folder(), changed);
     if (changed.enabled && s.login)
         start_thread();
     if (!s.running)
-        return;
+        return saved;
     send([changed, before] {
         c->settings = changed;
         ra_core_set_toggles(changed.spectator, changed.unofficial, changed.encore);
@@ -770,6 +772,7 @@ void change_settings(const Settings &changed)
             notice({ Notice::GAME_OVER });
         }
     });
+    return saved;
 }
 
 State state()

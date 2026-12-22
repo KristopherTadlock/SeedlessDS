@@ -42,5 +42,7 @@ void stop_pictures();
 // --- for the tests ---
 // "Badge_1.png" from ".../Badge/1.png"; empty for what is not to be loaded
 std::string picture_name(const std::string &url);
+// The oldest files of the folder go when there are many.
+void tidy_pictures(const std::string &folder);
 
 }

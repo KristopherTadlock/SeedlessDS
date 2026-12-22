@@ -32,6 +32,7 @@ static std::set<int> known;
 static Mode mode;
 static bool has_game, has_achievements;
 static int cancel_count;
+static std::string held;
 
 static std::string value(const std::string &post, const std::string &name)
 {
@@ -158,7 +159,7 @@ static void request(const ra_request_t *wanted, ra_done_fn done, void *user)
     std::lock_guard guard(lock);
     requests.push_back({ wanted->url, wanted->post != nullptr ? wanted->post : "", done, user });
     Request &item = requests.back();
-    if (mode == SILENT)
+    if (mode == SILENT || (!held.empty() && item.post.find(held) != std::string::npos))
         return;
     item.answered = true;
     answers.push_back(mode == GONE ? Answer{ done, user, 0, "" } : answer(item));
@@ -206,6 +207,7 @@ void reset()
     mode = ANSWERS;
     has_game = has_achievements = true;
     cancel_count = 0;
+    held.clear();
     ra_http = &functions;
 }
 
@@ -213,6 +215,12 @@ void set_mode(Mode next)
 {
     std::lock_guard guard(lock);
     mode = next;
+}
+
+void hold(const std::string &text)
+{
+    std::lock_guard guard(lock);
+    held = text;
 }
 
 void set_game(bool is_known, bool achievements)

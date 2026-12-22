@@ -34,7 +34,8 @@ struct Wanted {
 };
 }
 static std::mutex lock;
-static std::map<std::string, Wanted> wanted;    // by URL
+// This and `queue` are never destroyed: a thread that is stuck at the end may use them.
+static std::map<std::string, Wanted> &wanted = *new std::map<std::string, Wanted>; // by URL
 static std::atomic<unsigned> version_number{ 1 };
 
 unsigned pictures_version() { return version_number; }
@@ -85,32 +86,31 @@ static std::string read_file(const fs::path &path)
     return data.size() > MOST_BYTES ? "" : data;
 }
 
-// The oldest files go when there are many. Once is enough for each start.
-static void tidy(const fs::path &folder)
+void tidy_pictures(const std::string &folder)
 {
-    static bool done;
-    if (done)
-        return;
-    done = true;
-    std::error_code problem;
+    std::error_code problem, ignored;
     std::vector<std::pair<fs::file_time_type, fs::path>> files;
-    for (const fs::directory_entry &entry : fs::directory_iterator(folder, problem))
-        files.emplace_back(entry.last_write_time(problem), entry.path());
+    // A card with errors gives a part of the names; `++` would throw then.
+    for (fs::directory_iterator entry(folder, problem), end; !problem && entry != end; entry.increment(problem))
+        files.emplace_back(entry->last_write_time(ignored), entry->path());
     if (files.size() <= MOST_FILES)
         return;
     std::sort(files.begin(), files.end());
     files.resize(files.size() - LEFT_FILES);
     for (const auto &[time, path] : files)
-        fs::remove(path, problem);
+        fs::remove(path, ignored);
 }
 
 // A picture that is lost with the power is loaded again, so nothing waits for
 // the card here. An unfinished one is not a PNG and loaded again too.
 static void keep_file(const fs::path &path, const std::string &data)
 {
+    static bool tidied; // once is enough for each start
     std::error_code problem;
     fs::create_directories(path.parent_path(), problem);
-    tidy(path.parent_path());
+    if (!tidied)
+        tidy_pictures(path.parent_path());
+    tidied = true;
     const fs::path temporary = path.string() + ".new";
     std::ofstream(temporary, std::ios::binary) << data;
     fs::rename(temporary, path, problem);
@@ -118,7 +118,7 @@ static void keep_file(const fs::path &path, const std::string &data)
 
 // --- the client's thread: a few requests at a time ---
 
-static std::deque<std::pair<std::string, fs::path>> queue;
+static std::deque<std::pair<std::string, fs::path>> &queue = *new std::deque<std::pair<std::string, fs::path>>;
 static int running;
 
 static void next_request()

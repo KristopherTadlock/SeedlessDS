@@ -150,7 +150,8 @@ static void switch_rows(RowList &list, const std::shared_ptr<Shown> &rows)
         list.toggle(tr(title), tr(text), settings().*which, [rows, which](bool on) {
             Settings changed = settings();
             changed.*which = on;
-            change_settings(changed);
+            if (!change_settings(changed))
+                ui_message(trf(STR_state_could_not_save_to, app_prefs_folder()));
             rows->changed();
         });
     };

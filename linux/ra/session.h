@@ -84,7 +84,8 @@ struct Notice {
 
 const Settings &settings();
 // Writes them and does what they say, also in a running game.
-void change_settings(const Settings &settings);
+// Returns false when they count for now, but could not be written.
+bool change_settings(const Settings &settings);
 
 State state();
 unsigned version();             // another number for each change of the state

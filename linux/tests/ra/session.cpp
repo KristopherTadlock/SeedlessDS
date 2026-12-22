@@ -650,6 +650,23 @@ static void test_server_gone()
     ra_stop();
 }
 
+// A full card: the player hears of it, and the switch counts all the same.
+static void test_settings_not_written()
+{
+    begin(false, true);
+    ra_start(fake.rom.c_str());
+    open_rows();
+    WAIT(ra::state().signed_in);
+    ra_frame();
+    frame();
+    fs::remove_all(app_prefs_folder());
+    std::ofstream(app_prefs_folder()) << "a file, not a folder";
+    choose(1);
+    CHECK(reads(trf(STR_state_could_not_save_to, app_prefs_folder())));
+    WAIT(ra_game_title() != nullptr);
+    ra_stop();
+}
+
 static void test_other_games()
 {
     for (bool known : { false, true }) {
@@ -664,6 +681,7 @@ static void test_other_games()
         int earned = 0, total = 0;
         CHECK(!ra_counts(&earned, &total));
         CHECK(!ra_has_leaderboards());
+        CHECK(!ra::state().achievements && !ra::state().leaderboards); // nobody shows them
         ui_open();
         ui_push(make_achievements_screen());
         ra_frame();
@@ -672,6 +690,33 @@ static void test_other_games()
                              : tr(STR_achievements_this_game_isn_t_identified_in_retroachievements)));
         ra_stop();
     }
+    // the screens are open before the server has answered that it does not know it,
+    // or that there is nobody to answer
+    for (auto mode : { fake_server::ANSWERS, fake_server::GONE })
+        for (bool boards : { false, true }) {
+            begin(true, true);
+            fake_server::set_game(false, false);
+            fake_server::hold("r=achievementsets");
+            ra_start(fake.rom.c_str());
+            WAIT(ra::state().signed_in && fake_server::waiting() == 1);
+            ui_open();
+            ui_push(boards ? make_leaderboards_screen() : make_achievements_screen());
+            ra_frame();
+            settle();
+            CHECK_EQUAL(fake_server::waiting(), 1);
+            fake_server::hold("");
+            fake_server::set_mode(mode);
+            if (mode == fake_server::GONE)
+                fake_server::time_out();
+            else
+                fake_server::answer_late();
+            WAIT(on_screen(tr(STR_achievements_this_game_isn_t_identified_in_retroachievements)));
+            settle();
+            ra_frame();
+            frame();
+            CHECK(!on_screen(tr(STR_common_loading)));
+            ra_stop();
+        }
     // not a DS game at all
     begin(true, true);
     std::ofstream(fake.rom, std::ios::binary) << "PK";
@@ -834,7 +879,7 @@ int main(int, char **arguments)
         { "start and unlock", test_start_and_unlock }, { "indicators", test_indicators }, { "mastery", test_mastery },
         { "spectator", test_spectator_and_unofficial }, { "states", test_states }, { "early state", test_early_state },
         { "server gone", test_server_gone }, { "other games", test_other_games }, { "exit", test_exit },
-        { "lists", test_lists },
+        { "lists", test_lists }, { "settings not written", test_settings_not_written },
     };
     for (const auto &test : tests) {
         const int before = check_failures;
