@@ -295,7 +295,11 @@ void test_preset_page()
     press(KEY_UP);
     press(KEY_A);
     press(KEY_B);
-    CHECK(on_screen(tr(STR_common_preset))); // back among the rows it came from
+    // back at the row it came from
+    CHECK(on_screen(tr(STR_settings_dualscreen_presets_config)) && !on_screen(tr(STR_common_fill_width)));
+    press(KEY_A);
+    CHECK(on_screen(tr(STR_common_keep_ds_ratio)));
+    press(KEY_B);
     press(KEY_B);
     press(KEY_B);
     CHECK_EQUAL(fake.global.ds_internal_fill_width, 0);
