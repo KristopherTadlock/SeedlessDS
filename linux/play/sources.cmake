@@ -5,6 +5,8 @@
 #   SEEDLESS_PLAY_LIBRARIES what they need besides SDL2 and Dear ImGui
 # install() commands go here too; name each file in tests/installed.d/play.txt.
 set(SEEDLESS_PLAY_SOURCES
-    screens_stub.cpp
-    stubs.c)
+    controls.cpp
+    edit_controls.cpp
+    play.cpp
+    presets.cpp)
 set(SEEDLESS_PLAY_LIBRARIES)
