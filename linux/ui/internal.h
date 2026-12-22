@@ -1,6 +1,8 @@
 // Between the files of this folder.
 #pragma once
 
+#include <SDL.h>
+
 #include "imgui.h"
 #include "widgets.h"
 

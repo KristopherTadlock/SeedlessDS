@@ -58,8 +58,8 @@ jobs:
             -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=ON \
             -DSEEDLESS_PLATFORM=linux -DSEEDLESS_THIRD_PARTY_DIR="$PWD/third-party-dl" -DSEEDLESS_PGO=OFF \
             -DSEEDLESS_TESTS=ON
-          sudo unshare -n -- sudo -u "$(id -un)" cmake --build build > build.log 2>&1 ||
-            { grep -E 'error|FAILED' build.log; tail -60 build.log; exit 1; }
+          sudo unshare -n -- sudo -u "$(id -un)" cmake --build build -- -k 0 > build.log 2>&1 ||
+            { grep -E "error|FAILED" -A6 build.log; exit 1; }
           echo "Warnings in linux/:"
           grep -E '/linux/(src|ui|play|ra|tests)/.*warning' build.log || echo none
       - name: Install
