@@ -491,10 +491,17 @@ static void test_pads(void)
     CHECK_NUMBER(keys_now(), 1 << 4 | 1 << 5);
 
     /* rapid fire for the keys that are held, and off again */
-    input_rapid_fire(&input);
+    input_rapid_fire(&input, 0);
     input_state(&input, &state);
     CHECK_NUMBER(state.keys_mask, 1 << 4 | 1 << 5);
-    input_rapid_fire(&input);
+    input_rapid_fire(&input, 0);
+    input_state(&input, &state);
+    CHECK_NUMBER(state.keys_mask, 0);
+    /* with a key of the touch controls; Start does not fire */
+    input_rapid_fire(&input, 1 << 7 | 1 << 10);
+    input_state(&input, &state);
+    CHECK_NUMBER(state.keys_mask, 1 << 4 | 1 << 5 | 1 << 7);
+    input_rapid_fire(&input, 1 << 7);
     input_state(&input, &state);
     CHECK_NUMBER(state.keys_mask, 0);
 

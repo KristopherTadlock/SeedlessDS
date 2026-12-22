@@ -31,7 +31,7 @@ public:
     // Takes keys as they are, without the repeats: to choose one for a function.
     virtual bool captures() const { return false; }
 
-    // Shows the game and the layers around it (the editor of the controls).
+    // The touch controls are drawn under it.
     virtual bool see_through() const { return false; }
 
     // Drawn over the screen below, which gets dark.

@@ -125,19 +125,24 @@ static void setup_filter(const video_t *video, nds_t *core)
     nds_fx_setup(core, (int)(256 * video->scale), (int)(192 * video->scale), 0, 0, video->width, video->height);
 }
 
-void video_layout(video_t *video, nds_t *core, const config_t *config)
+void video_move(video_t *video, const config_t *config)
 {
-    char filter[sizeof config->current.filter + 32];
     float vertices[24];
 
     layout_screens(&config->current, &config->top, &config->bottom, video->width, video->height, &video->screens);
     layout_vertices(&video->screens, video->width, video->height, vertices);
+    glBindBuffer(GL_ARRAY_BUFFER, video->buffer);
+    glBufferSubData(GL_ARRAY_BUFFER, SCREEN_QUADS, sizeof vertices, vertices);
+}
+
+void video_layout(video_t *video, nds_t *core, const config_t *config)
+{
+    char filter[sizeof config->current.filter + 32];
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, video->width, video->height);
     glClearColor(0, 0, 0, 1);
-    glBindBuffer(GL_ARRAY_BUFFER, video->buffer);
-    glBufferSubData(GL_ARRAY_BUFFER, SCREEN_QUADS, sizeof vertices, vertices);
+    video_move(video, config);
 
     snprintf(filter, sizeof filter, "SeedlessDS/shaders/%s.dfx", config->current.filter);
     if (nds_fx_load(core, filter, SCREEN_QUADS, TEXTURE_QUADS) != 0)

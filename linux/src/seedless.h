@@ -137,19 +137,35 @@ typedef struct {
     float x, y, w, h;
 } rect_t;
 
-/* In window pixels from the top left. A screen that is not shown is empty. */
+/* _DefaultLayout */
+enum {
+    LAYOUT_SIDE_BY_SIDE,
+    LAYOUT_LARGE,
+    LAYOUT_VERTICAL,
+    LAYOUT_INTEGER, /* drawn like LAYOUT_SIDE_BY_SIDE, as in the app */
+    LAYOUT_FULL,
+};
+
+/* In pixels from the top left of the picture. A screen that is not shown is
+ * empty. The picture is as large as the window, and then turned clockwise. */
 typedef struct {
     rect_t top;
     rect_t bottom;
+    int turn;               /* 0, 90, 180 or 270 */
+    float width, height;    /* of the picture before it is turned */
 } screens_t;
 
 void layout_screens(const settings_t *settings, const nudge_t *top, const nudge_t *bottom,
                     int width, int height, screens_t *screens);
 /* Whether the settings that layout_screens() uses are the same. */
 int layout_same(const settings_t *first, const settings_t *second);
+/* How far the picture is turned in a window of this size. */
+int layout_turn(const settings_t *settings, int width, int height);
+/* A point of the window to one of the picture, which is `width` wide. */
+void layout_from_window(int turn, float width, float height, float *x, float *y);
 /* two triangles for each screen, the top one first */
 void layout_vertices(const screens_t *screens, int width, int height, float vertices[24]);
-/* Returns 0 for a point outside the bottom screen. */
+/* A point of the window. Returns 0 outside the bottom screen. */
 int layout_touch(const screens_t *screens, float x, float y, int *touch_x, int *touch_y);
 
 /* --- input.c --- */
@@ -211,7 +227,8 @@ void input_close(input_t *input);
 /* Returns 1 when the state may have changed. */
 int input_event(input_t *input, const SDL_Event *event, const screens_t *screens, int width, int height);
 void input_state(const input_t *input, nds_input_t *state);
-void input_rapid_fire(input_t *input);
+/* `touch_keys` are the DS keys that are held on the touch controls. */
+void input_rapid_fire(input_t *input, uint32_t touch_keys);
 void input_rumble(input_t *input, int on);
 /* While a screen is open, every key goes to ui_key() and the stick to
  * ui_stick(), and the game gets nothing: what is held is let go of. When it
@@ -273,6 +290,8 @@ void video_close(video_t *video);
 void video_start(video_t *video, nds_t *core, const settings_t *settings);
 /* after a change of the window or the layout */
 void video_layout(video_t *video, nds_t *core, const config_t *config);
+/* The same for new places of the screens only: without loading the filter. */
+void video_move(video_t *video, const config_t *config);
 int video_resized(video_t *video);
 void video_draw(video_t *video, nds_t *core);
 void video_draw_black(void);

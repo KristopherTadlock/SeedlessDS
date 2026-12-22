@@ -57,8 +57,10 @@ int app_persist_display(app_change_fn change, void *argument)
 }
 
 int app_needs_restart(void) { return 0; }
+unsigned app_core_scale(void) { return settings_scale(&fake.settings); }
 void app_keymap_changed(void) { note("keymap"); }
-void app_layout_changed(void) { note("layout"); }
+WEAK void app_layout_changed(void) { note("layout"); }
+WEAK void app_preview_layout(const nudge_t *, const nudge_t *) { note("preview"); }
 WEAK int app_state_save(int slot) { note("state save " + std::to_string(slot)); return 1; }
 WEAK int app_state_load(int slot) { note("state load " + std::to_string(slot)); return 1; }
 WEAK int app_state_delete(int slot) { note("state delete " + std::to_string(slot)); return 1; }
@@ -83,9 +85,12 @@ void app_shortcut(int function, int pressed)
 int app_fast_forward(void) { return 0; }
 int app_has_touch(void) { return fake.touch; }
 
-const screens_t *app_screens(void)
+// Where the settings put them; the test of the editor has its own.
+WEAK const screens_t *app_screens(void)
 {
-    static const screens_t screens = { { 0, 0, 640, 240 }, { 0, 240, 640, 240 } };
+    static const nudge_t place = { 1, 0, 0 };
+    static screens_t screens;
+    layout_screens(&fake.settings, &place, &place, fake.width, fake.height, &screens);
     return &screens;
 }
 

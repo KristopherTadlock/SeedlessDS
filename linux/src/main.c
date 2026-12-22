@@ -362,6 +362,8 @@ int app_needs_restart(void)
     return settings->hires_3d && settings_scale(settings) != app.started_scale;
 }
 
+unsigned app_core_scale(void) { return app.started_scale; }
+
 void app_keymap_changed(void)
 {
     config_load_keys(&app.config);
@@ -372,6 +374,14 @@ void app_layout_changed(void)
     config_load_layout(&app.config);
     video_layout(&app.video, app.core, &app.config);
     play_changed();
+    app.redraw = 1;
+}
+
+void app_preview_layout(const nudge_t *top, const nudge_t *bottom)
+{
+    app.config.top = *top;
+    app.config.bottom = *bottom;
+    video_move(&app.video, &app.config);
     app.redraw = 1;
 }
 
@@ -522,7 +532,7 @@ void app_shortcut(int function, int pressed)
         app_persist_display(next_layout, NULL);
         break;
     case SPECIAL_RAPID_FIRE:
-        input_rapid_fire(&app.input);
+        input_rapid_fire(&app.input, play_touch_keys());
         break;
     default:
         break;
