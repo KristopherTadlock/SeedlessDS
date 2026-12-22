@@ -148,10 +148,10 @@ class Product:
             self.pad(*["right"] * rows.index(row), "a")
             time.sleep(0.2)
 
-    def category(self, number):
-        """from the list of the settings"""
+    def category(self, number, own=False):
+        """from the list of the settings; that of a game begins with "Reset to global\""""
         self.pad(*["up"] * 12)
-        self.pad(*["down"] * number, "a")
+        self.pad(*["down"] * (number + own), "a")
 
     def leave(self, most=6):
         """Goes back with B until the game runs."""
@@ -247,6 +247,7 @@ def test_every_screen(language="en", env=None):
     pad = run.pad
 
     look("game")
+    time.sleep(10)  # the pop-ups of the start would be over the menu
     run.menu()
     pad(*["left"] * 20)
     look("menu")
@@ -534,9 +535,9 @@ def test_edit():
     play.presses(run.game, play.UP, "a finger on the D-pad")
     play.finger(run.game, "up", 1, 125, 285)
     play.presses(run.game, 0, "is gone")
-    play.finger(run.game, "down", 1, 20, 440)
-    play.presses(run.game, play.DOWN | play.LEFT, "one at its lower left end")
-    play.finger(run.game, "up", 1, 20, 440)
+    play.finger(run.game, "down", 1, 125, 445)
+    play.presses(run.game, play.DOWN, "one at its lower end")
+    play.finger(run.game, "up", 1, 125, 445)
     play.presses(run.game, 0, "is gone")
     run.menu("edit")
     run.pad("r1", "r1", "r1")
@@ -556,11 +557,11 @@ def test_edit():
     play.presses(run.game, play.UP, "a finger at its new place")
     play.finger(run.game, "up", 1, 165, 232)
     play.presses(run.game, 0, "is gone")
-    # the lower left end of the old place is free now
-    play.finger(run.game, "down", 1, 20, 440)
+    # the lower end of the old place is free now
+    play.finger(run.game, "down", 1, 125, 445)
     time.sleep(0.2)
     play.presses(run.game, 0, "the old place is nothing")
-    play.finger(run.game, "up", 1, 20, 440)
+    play.finger(run.game, "up", 1, 125, 445)
     run.menu("controls")
     check(run.closed(), "edit: the controls go")
     time.sleep(0.3)
@@ -652,7 +653,7 @@ def test_end():
 
     def slider(run):
         run.menu("game settings")
-        run.category(AUDIO)
+        run.category(AUDIO, own=True)
         run.pad("down", "left")
 
     def database(run):

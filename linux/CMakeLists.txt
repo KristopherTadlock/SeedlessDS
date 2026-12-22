@@ -8,9 +8,9 @@
 #                             device; it may be missing there
 #   SEEDLESS_TESTS            builds the tests too, for ctest
 #
-# It needs SDL2, OpenGL ES 2, zlib and Python 3, and an AArch64 compiler: GCC
-# or Clang. The submodules core (with its own) and linux/third_party/imgui have
-# to be there.
+# It needs SDL2, OpenGL ES 2, zlib, libcurl and Python 3, and an AArch64
+# compiler: GCC or Clang. The submodules core (with its own),
+# linux/third_party/imgui and app/src/main/cpp/rcheevos have to be there.
 cmake_minimum_required(VERSION 3.18)
 project(seedlessds C CXX ASM)
 

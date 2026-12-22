@@ -314,19 +314,20 @@ void LongList::draw(const Box &place, int count, const std::function<float(int)>
     shift_ = std::floor(shift_);
 
     ui_list()->PushClipRect(ImVec2(place.x, place.y), ImVec2(place.x + place.w, place.y + place.h), true);
-    float y = place.y - shift_;
+    float y = place.y - shift_, bottom = 0; // the row at the lower end, with its part
     const int from = first_;
     for (row = first_; row < count && y < place.y + place.h; row++) {
         const float h = height(row);
         draw_row(row, { place.x, y, place.w, h });
+        bottom = static_cast<float>(row) + std::min((place.y + place.h - y) / std::max(h, 1.0f), 1.0f);
         y += h;
     }
     ui_list()->PopClipRect();
     visible_ = std::max(row - from, 1);
     if (from > 0 || shift_ > 0 || row < count || y > place.y + place.h + 1) {
-        const float share = static_cast<float>(visible_) / static_cast<float>(count);
-        const float bar = std::max(place.h * share, dp(24));
-        const float at = count > visible_ ? static_cast<float>(from) / static_cast<float>(count - visible_ + 1) : 0;
+        const float top = static_cast<float>(from) + shift_ / std::max(height(from), 1.0f), shown = bottom - top;
+        const float bar = std::max(place.h * shown / static_cast<float>(count), dp(24));
+        const float at = top / std::max(static_cast<float>(count) - shown, 0.01f);
         fill(place.x + place.w - dp(5), place.y + (place.h - bar) * std::min(at, 1.0f), dp(3), bar,
              faint(color::GREEN, 0.4f), 1.5f);
     }
