@@ -148,10 +148,11 @@ static void begin_game(int width = 640, int height = 480)
 
 static std::string unlocked_line(int points) { return trf(STR_achievements_achievement_unlocked, points); }
 
-static bool texts_overlap()
+// `from` leaves out what is below a dialog.
+static bool texts_overlap(size_t from = 0)
 {
-    for (size_t i = 0; i < drawn.size(); i++)
-        for (size_t j = 0; j < i; j++) {
+    for (size_t i = from; i < drawn.size(); i++)
+        for (size_t j = from; j < i; j++) {
             const Drawn &a = drawn[i], &b = drawn[j];
             if (a.x + 1 < b.x + b.w && b.x + 1 < a.x + a.w && a.y + a.h * 0.3f < b.y + b.h && b.y + b.h * 0.3f < a.y + a.h) {
                 std::cerr << "\"" << a.text << "\" is over \"" << b.text << "\"\n";
@@ -355,7 +356,9 @@ static void test_rows_sizes()
         begin(true, true, size.width, size.height);
         ra_start(fake.rom.c_str());
         open_rows();
-        WAIT(on_screen(tr(STR_settings_sign_out)));
+        WAIT(on_screen(tr(STR_settings_sign_out)) && ra_game_title() != nullptr && ra_layer.visible());
+        ra::layer_stop(); // the welcome would be over the rows
+        frame();
         for (int i = 0; i < 10; i++) {
             CHECK(!texts_overlap());
             press(KEY_DOWN);
@@ -747,9 +750,10 @@ static void test_lists()
         // the details of each
         press_times(KEY_UP, 20);
         for (int i = 0; i < 5; i++) {
+            const size_t below = drawn.size();
             press(KEY_A);
             CHECK(on_screen(tr(STR_common_close)));
-            CHECK(!texts_overlap());
+            CHECK(!texts_overlap(below));
             press(KEY_B);
             CHECK(on_screen(tr(STR_common_achievements)));
             CHECK(!on_screen(tr(STR_common_close)));
@@ -769,7 +773,7 @@ static void test_lists()
         press(KEY_A);
         WAIT(on_screen("Player1"));
         CHECK(on_screen(trf(STR_leaderboard_rank, 1)));
-        CHECK(on_screen("99990"));
+        CHECK(on_screen("99,990"));
         CHECK(!texts_overlap());
         press_times(KEY_DOWN, 30);
         CHECK(on_screen("Player25"));

@@ -107,12 +107,15 @@ public:
         pictures_.begin();
         const float w = std::min(dp(380), width - dp(24)), side = dp(22), room = w - side * 2;
         const std::string title = fit(name_or_mark(a_.title), room, 17, Face::TITLE, 3);
-        const std::string text = fit(a_.description, room, 12.5f, Face::TEXT, 6);
         const std::string state = std::string(tr(a_.unlocked() ? STR_achievements_unlocked : STR_achievements_locked))
             + trf(STR_common_pts_2, a_.points);
         const float progress = has_progress(a_) ? dp(12 + 5 + 5) + line_height(9.5f) : 0;
-        const float h = side * 2 + dp(76 + 14 + 8 + 14 + 15 + 18 + 42) + progress
-            + draw_paragraph(0, 0, room, title, 17, 0, Face::TITLE) + draw_paragraph(0, 0, room, text, 12.5f, 0);
+        const float rest = side * 2 + dp(76 + 14 + 8 + 14 + 15 + 18 + 42) + progress
+            + draw_paragraph(0, 0, room, title, 17, 0, Face::TITLE);
+        // as much of the description as a small display has room for
+        const int lines = static_cast<int>((height - dp(8) - rest) / draw_paragraph(0, 0, room, "A", 12.5f, 0));
+        const std::string text = fit(a_.description, room, 12.5f, Face::TEXT, std::clamp(lines, 1, 8));
+        const float h = rest + draw_paragraph(0, 0, room, text, 12.5f, 0);
         const float x = (width - w) / 2, top = std::max((height - h) / 2, dp(4));
         fill(x, top, w, h, color::SURFACE, 17);
         outline(x, top, w, h, color::LINE, 1, 17);

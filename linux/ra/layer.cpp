@@ -267,7 +267,7 @@ static void draw_mastery(const Card &card, float width, float height)
     const std::string title = fit(card.title, room, 17, Face::TITLE, 2);
     const float eyebrow = dp(15 + 6) + text_width(card.eyebrow, 10, Face::BOLD);
     const float wide = std::min(std::max({ eyebrow, text_width(title, 17, Face::TITLE), text_width(card.text, 12),
-                                           dp(76) }), room);
+                                           dp(76) }) + 1, room); // a line of just this width would be broken
     const float title_tall = draw_paragraph(0, 0, room, title, 17, 0, Face::TITLE);
     const float text_tall = draw_paragraph(0, 0, room, card.text, 12, 0);
     const float w = wide + dp(44), h = dp(18 + 15 + 14 + 76 + 12 + 4 + 18) + title_tall + text_tall;
