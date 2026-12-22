@@ -19,6 +19,7 @@ target_link_libraries(rcheevos ${z-lib})
 add_library(seedless_bridge SHARED
         seedless_native.c
         ra_client.c
+        ra_core.c
         ra_rom_hash.c)
 
 find_library(log-lib log)

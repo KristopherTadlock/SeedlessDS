@@ -73,5 +73,20 @@ Rules:
 | Order of profile names | Java's `compareTo` without case | the same for ASCII, by bytes for other letters | — |
 | A change of `_Hires3D` or `_GlUse16Bit` | at once | when the screen closes | the picture under it would be drawn in the wrong format |
 | Text sizes | the system's font size | fixed | — |
+| The token of RetroAchievements | in Android's encrypted preferences | `ra_token`, two lines, mode 0600 | there is no store for secrets; the settings leave out "encrypted" |
+| No answer from RetroAchievements at the start | nothing until the next start | asked again after 15, 30, 60 and then every 120 seconds | the network of a handheld often comes later than the game |
+| Progress of an achievement | never drawn: `raAchievementList` gives a hundred times the percent | drawn | a mistake of the app; the shared code gives what it gave |
+| Progress beside a save state | `onSaveState` deletes the file that it has just written | it stays, and goes with the state | a mistake of the app |
+| Sound of an unlock | a player of its own | mixed into the game's sound | a second sound device cannot be opened everywhere |
+
+## RetroAchievements
+
+`app/src/main/cpp/ra_core.c` is rcheevos' client for both programs, always in Casual (softcore) mode, which is all that 1.0.1 has. `ra_client.c` is its JNI side and `ra/session.cpp` its Linux side; CI builds the app's library before and after the split and compares what both do in one session.
+
+The client belongs to a thread of its own, libcurl to another one, and files are read and written by a third. The threads start only when RetroAchievements is on, or when the settings show the account. For each frame `ra_frame()` counts and wakes the client, which looks at the game's memory a moment later, as in the app; frames while a screen is open do not count. Around a state or a reset three frames are left out, because the core does them at the end of a frame. An unlock without a server is kept until the program ends and sent when the server is back.
+
+`ra_stop()` waits up to 0.3 seconds for an unlock that is on its way and gives up everything else at once. Pictures are kept in `cache/ra`, at most 1500. `ra_host_override.xml` names a server on 127.0.0.1 for the tests, as in the app; no other plain HTTP is spoken.
+
+Not there, as in 1.0.1: a game in an archive is not identified. Newer versions of the app do that with `ra_rom_hash.c` and `nds_load_rom_observed()`, which would work here too.
 
 What no device has shown yet: this has run on GitHub's ARM machines with Mesa's software OpenGL and a virtual display. Real panels, pads, touch screens, the plane's keyboard and the menu's look and speed on them are untested.

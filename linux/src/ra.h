@@ -1,5 +1,4 @@
-/* RetroAchievements: ra/. The functions here are called by the main thread;
- * answers of the server come back to it in ra_frame(). */
+/* RetroAchievements: ra/. The functions here are called by the main thread. */
 #ifndef RA_H
 #define RA_H
 
@@ -31,7 +30,8 @@ int ra_counts(int *earned, int *total);
 /* --- the network --- */
 
 /* What rcheevos' client needs, so that a test can answer instead of a server.
- * The text of `request` is only there during the call. */
+ * All three functions are called by one thread, which is not the main one. The
+ * text of `request` is only there during the call. */
 typedef struct {
     const char *url;
     const char *post;           /* NULL for a GET */
@@ -48,7 +48,7 @@ typedef struct {
 typedef void (*ra_done_fn)(const ra_answer_t *answer, void *user);
 
 typedef struct {
-    /* `done` is called once for each request, by ra_http_done(). */
+    /* `done` is called once for each request, by done(). */
     void (*request)(const ra_request_t *request, ra_done_fn done, void *user);
     /* Returns when nothing is under way any more. The callbacks of what was
      * cancelled still run, with status 0. */

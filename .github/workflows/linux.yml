@@ -19,8 +19,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      # All submodules, as the package's tarball has them. rcheevos is not built
-      # yet: it is for linux/ra.
+      # All submodules, as the package's tarball has them.
       - name: Fetch the submodules
         run: |
           git submodule update --init --recursive --depth 1
@@ -125,3 +124,48 @@ jobs:
             out/*.log
             build.log
             installed.txt
+
+  # ra_core.c is the app's too. Its library has to give the app what it gave it
+  # before the Linux program used the same code.
+  android-bridge:
+    if: github.repository_owner == 'KristopherTadlock'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BEFORE: adde6e69f2259b7fe3df2f048d76a85da64d67ef
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Fetch the submodules and the app as it was
+        run: |
+          git submodule update --init --recursive --depth 1 core app/src/main/cpp/rcheevos
+          git fetch --depth 1 origin "$BEFORE"
+          cp -r app/src/main/cpp before
+          rm before/ra_core.c before/ra_core.h
+          git show "$BEFORE:app/src/main/cpp/ra_client.c" > before/ra_client.c
+          git show "$BEFORE:app/src/main/cpp/CMakeLists.txt" > before/CMakeLists.txt
+          git diff --stat "$BEFORE" -- app
+      - name: Compare what both give to the app
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          python3 linux/tests/ra/bridge/bridge_test.py before app/src/main/cpp app/src/main/cpp/rcheevos bridge
+      - name: Build the app's library before and after
+        run: |
+          cat "$ANDROID_NDK_LATEST_HOME/source.properties"
+          tools="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          for tree in before app/src/main/cpp; do
+            name=$(basename "$tree")
+            cmake -S "$tree" -B "android/$name" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+              -DCMAKE_CXX_FLAGS=-std=c++17 -DSEEDLESS_CORE_DIR="$PWD/core" > "$name.log" 2>&1 ||
+              { cat "$name.log"; exit 1; }
+            cmake --build "android/$name" --target seedless_bridge >> "$name.log" 2>&1 || { tail -80 "$name.log"; exit 1; }
+            grep -E "ra_(client|core)\.[ch].*(warning|error)" "$name.log" || true
+            "$tools/llvm-nm" -D --defined-only "android/$name/libseedless_bridge.so" | awk '{print $NF}' | sort > "$name.exports"
+            "$tools/llvm-nm" -D --undefined-only "android/$name/libseedless_bridge.so" | awk '{print $NF}' | sort > "$name.imports"
+            wc -l "$name.exports" "$name.imports"
+          done
+          grep -q Java_com_seedlessds_app_ra_RaNative_raInit cpp.exports
+          diff before.exports cpp.exports
+          echo "Imports, before and after:"
+          diff before.imports cpp.imports || true
