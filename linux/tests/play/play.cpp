@@ -826,6 +826,7 @@ static void test_edit_toolbar()
         const float y = value->y + value->h / 2 + 45, left = less->x + 40, right = value->x - 110;
         finger(SDL_FINGERDOWN, left, y);
         frame();
+        frame(); // the first one with a new finger does not show it
         CHECK(!on_screen("1.00x"));
         finger(SDL_FINGERMOTION, left - 100, y);
         frame();

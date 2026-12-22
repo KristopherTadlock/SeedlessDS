@@ -483,6 +483,7 @@ def test_failed_state():
         run.stop()
         return
     os.makedirs(os.path.join(run.roms, "Smoke (Pad)_0.dss"))  # in the way of the file
+    run.game.wanted_error = "Cannot "  # rename it, says the core
     run.menu("save")
     run.pad("a")
     check(run.game.wait_for("the state is not written", 10), "failed: the core has given up")

@@ -103,6 +103,7 @@ class Game:
         self.process = subprocess.Popen([program, path], env=environment, stdin=subprocess.DEVNULL,
                                         stdout=self.log_file, stderr=subprocess.STDOUT)
         self.block = None
+        self.wanted_error = None    # what a test brings about
 
     def log(self):
         return read(self.log_path).decode("utf-8", "replace")
@@ -180,7 +181,12 @@ class Game:
         self.log_file.close()
         if not check(code == 0, f"{self.name}: signal {number} ends it with 0 ({code}) in {took:.2f} s"):
             print(self.log())
-        check("error" not in self.log().lower(), f"{self.name}: no error in the log")
+        errors = [line for line in self.log().splitlines() if "error" in line.lower()]
+        if not self.wanted_error:
+            check(not errors, f"{self.name}: no error in the log")
+        else:
+            check(errors and all(self.wanted_error in line for line in errors),
+                  f"{self.name}: \"{self.wanted_error}\" is the only error in the log")
         return code == 0
 
 

@@ -454,8 +454,10 @@ private:
             if (tap(size_))
                 return NOTHING;
         }
-        if (!tap(bar_) && tapped(0, 0, width_, height_))
+        if (!tap(bar_) && tapped(0, 0, width_, height_)) {
             selected_ = item_at(p.start_x, p.start_y);
+            with_pad_ = false; // no frame has seen the finger of a short tap
+        }
         return NOTHING;
     }
 

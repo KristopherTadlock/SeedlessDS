@@ -121,11 +121,11 @@ void test_save_and_leave()
                 make_state(0, 1000, 1709208000);
             core.saving = false;
             run_for(300);
-            CHECK(!on_screen(tr(STR_state_pick_a_slot)));
             if (good && back == 2) {
                 CHECK(!ui_is_open()); // the second was for the menu
                 continue;
             }
+            CHECK(!on_screen(tr(STR_state_pick_a_slot)));
             CHECK(ui_is_open() && on_screen(tr(STR_menu_paused)));
             CHECK(on_screen(trf(good ? STR_state_saved_to : STR_state_could_not_save_to, trf(STR_state_slot, 1))));
         }

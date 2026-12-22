@@ -190,6 +190,7 @@ static void test_actions()
             CHECK_EQUAL(calls_left(), 0);
         }
     }
+    layout_row = false;
     test_start();
     fake.lid = true;
     open_menu();
@@ -227,7 +228,6 @@ static void test_actions()
 
 static void test_icon()
 {
-    layout_row = false;
     // the letter is there instead of an icon
     test_start();
     open_menu();
