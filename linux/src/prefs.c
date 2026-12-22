@@ -171,7 +171,8 @@ static char *tag_end(char *tag)
     return NULL;
 }
 
-static int add(prefs_t *prefs, char *name, char *value, pref_type_t type)
+/* `count` is for a set, whose texts are decoded already. */
+static int add(prefs_t *prefs, char *name, char *value, pref_type_t type, size_t count)
 {
     if ((prefs->count & 63) == 0) {
         pref_t *larger = realloc(prefs->items, (prefs->count + 64) * sizeof *larger);
@@ -180,8 +181,39 @@ static int add(prefs_t *prefs, char *name, char *value, pref_type_t type)
         prefs->items = larger;
     }
     decode(name);
-    decode(value);
-    prefs->items[prefs->count++] = (pref_t){ .name = name, .value = value, .type = type };
+    if (type != PREF_SET)
+        decode(value);
+    prefs->items[prefs->count++] = (pref_t){ .name = name, .value = value, .type = type, .count = count };
+    return 0;
+}
+
+/* Puts the texts of a set one behind the other at its start. */
+static int parse_set(char *text, size_t *count)
+{
+    char *out = text;
+
+    for (char *in = text; (in = strstr(in, "<string")) != NULL;) {
+        char *end = tag_end(in + 1);
+        if (end == NULL)
+            return -1;
+        char *value = end + 1;
+        if (end[-1] == '/') {
+            *end = 0;
+            value = end;
+            in = end + 1;
+        } else {
+            in = strstr(value, "</string>");
+            if (in == NULL)
+                return -1;
+            *in = 0;
+            in += sizeof "</string>" - 1;
+        }
+        decode(value);
+        size_t length = strlen(value) + 1;
+        memmove(out, value, length);
+        out += length;
+        ++*count;
+    }
     return 0;
 }
 
@@ -238,10 +270,24 @@ static int parse(prefs_t *prefs)
             if (name == NULL)
                 continue;
             *name_end = 0;
-            if (add(prefs, name, closed ? end : text, PREF_STRING) != 0)
+            if (add(prefs, name, closed ? end : text, PREF_STRING, 0) != 0)
                 return -1;
         } else if (IS("set")) {
-            if (!closed && (at = strstr(at, "</set>")) == NULL)
+            char *name_end = NULL, *name = attribute(tag, "name", &name_end), *text = at;
+            size_t count = 0;
+            if (!closed) {
+                at = strstr(at, "</set>");
+                if (at == NULL)
+                    return -1;
+                *at = 0;
+                at += sizeof "</set>" - 1;
+                if (parse_set(text, &count) != 0)
+                    return -1;
+            }
+            if (name == NULL)
+                continue;
+            *name_end = 0;
+            if (add(prefs, name, text, PREF_SET, count) != 0)
                 return -1;
         } else {
             for (size_t i = 0; i < sizeof types / sizeof *types; i++) {
@@ -253,7 +299,7 @@ static int parse(prefs_t *prefs)
                 if (name == NULL || value == NULL)
                     continue;
                 *name_end = *value_end = 0;
-                if (add(prefs, name, value, types[i].type) != 0)
+                if (add(prefs, name, value, types[i].type, 0) != 0)
                     return -1;
             }
         }
@@ -376,7 +422,7 @@ int32_t java_hash(const char *text)
 
 /* --- DsSettings --- */
 
-static void set_nickname(settings_t *settings, const char *name)
+void settings_set_nickname(settings_t *settings, const char *name)
 {
     uint16_t units[2];
     size_t count, used = 0;
@@ -387,98 +433,53 @@ static void set_nickname(settings_t *settings, const char *name)
     settings->nickname_units = used;
 }
 
+/* Half of a character outside the first plane, which the app can cut off, is
+ * left out. */
+void settings_nickname(const settings_t *settings, char out[NICKNAME_BYTES])
+{
+    for (size_t i = 0; i < settings->nickname_units && i < NDS_NICKNAME_UNITS; i++) {
+        uint32_t c = settings->nickname[i], low = i + 1 < settings->nickname_units ? settings->nickname[i + 1] : 0;
+        if (c >= 0xd800 && c < 0xdc00 && low >= 0xdc00 && low < 0xe000) {
+            c = 0x10000 + ((c - 0xd800) << 10) + (low - 0xdc00);
+            i++;
+        } else if (c >= 0xd800 && c < 0xe000) {
+            continue;
+        }
+        out += put_utf8(out, c);
+    }
+    *out = 0;
+}
+
 void settings_defaults(settings_t *settings)
 {
-    *settings = (settings_t){
-        .frameskip_value = 4,
-        .fast_forward_speed = 2,
-        .internal_resolution = 1,
-        .hires_3d = 1,
-        .sound = 1,
-        .audio_latency = 3,
-        .volume = 10,
-        .microphone = 1,
-        .microphone_level = 1,
-        .language = 1,
-        .birthday_month = 6,
-        .birthday_day = 6,
-        .slot2 = 1,
-        .autofire_speed = 2,
-        .cheats = 1,
-        .lua = 1,
-        .backup_in_states = 1,
-        .filter = "None",
-        .layout2 = 2,
-        .dual_screen_preset = 1,
-        .rumble = 2,
-        .analog_triggers = 1,
-    };
-    set_nickname(settings, "Dra Sapph");
+    memset(settings, 0, sizeof *settings);
+#define INT(name, field, value) settings->field = value;
+#define BOOLEAN(name, field, value) settings->field = value;
+#define FLOAT(name, field, value) settings->field = value;
+#define LONG(name, field, value) settings->field = value;
+#define STRING(name, field, value) snprintf(settings->field, sizeof settings->field, "%s", value);
+#define NICKNAME(name, field, value) settings_set_nickname(settings, value);
+#include "settings_keys.h"
 }
 
 void settings_read(settings_t *settings, const prefs_t *prefs)
 {
     settings_t *s = settings;
-#define INT(field, name) s->field = prefs_int(prefs, name, s->field)
-#define BOOLEAN(field, name) s->field = prefs_boolean(prefs, name, s->field)
-    INT(frameskip_type, "_FrameskipType");
-    INT(frameskip_value, "_FrameskipValue");
-    BOOLEAN(frameskip_safe, "_FrameskipSafe");
-    INT(fast_forward_speed, "_FfwdSpeed");
-    INT(internal_resolution, "_InternalRes");
-    BOOLEAN(hires_3d, "_Hires3D");
-    BOOLEAN(dynamic_resolution, "_DynamicRes");
-    BOOLEAN(textures_16bit, "_GlUse16Bit");
-    BOOLEAN(disable_edge_marking, "_DisableEdgeMarking");
-    BOOLEAN(fix_main_screen, "_FixMainEngineScreen");
-    BOOLEAN(threaded_3d, "_Threaded3D");
-    BOOLEAN(blend, "_Blend");
-    BOOLEAN(sound, "_SoundEnabled");
-    INT(audio_latency, "_AudioLatency");
-    INT(volume, "_Volume");
-    BOOLEAN(microphone, "_MicEnabled");
-    INT(microphone_level, "_MicLevel");
-    INT(language, "_FirmwareLanguage");
-    INT(color, "_FirmwareColor");
-    INT(birthday_month, "_FirmwareBdayMonth");
-    INT(birthday_day, "_FirmwareBdayDay");
-    INT(slot2, "_Slot2Type");
-    BOOLEAN(rtc_system_time, "_RtcSystemTime");
-    BOOLEAN(show_fps, "_ShowFPS");
-    INT(autosave_mode, "_AutosaveMode");
-    INT(autofire_speed, "_AutoFireSpeed");
-    BOOLEAN(cheats, "_CheatsEnabled");
-    BOOLEAN(lua, "_LuaEnabled");
-    BOOLEAN(raw_sav, "_RawSavFormat");
-    BOOLEAN(backup_in_states, "_BackupInSavestates");
-    BOOLEAN(ignore_gamecard_limit, "_IgnoreGamecardLimit");
-    BOOLEAN(auto_trim, "_AutoTrim");
-    BOOLEAN(preload_roms, "_PreloadRoms");
-    BOOLEAN(custom_clock, "_CustomClockEnable");
-    BOOLEAN(swap_screens, "_ScreenSwap");
-    BOOLEAN(single_screen, "_SingleScreen");
-    BOOLEAN(single_bottom, "_SingleScreenBottom");
-    INT(layout, "_DefaultLayout");
-    INT(layout2, "_ScreenLayout2");
-    BOOLEAN(integer_scale, "_IntegerScale");
-    INT(dual_screen_preset, "_DualScreenPreset");
-    INT(rumble, "_RumbleDev");
-    BOOLEAN(analog_triggers, "_AnalogTriggers");
-    INT(save_location, "_SaveLocation");
-#undef INT
-#undef BOOLEAN
-    s->custom_clock_time = prefs_long(prefs, "_CustomClock", s->custom_clock_time);
-
-    const char *text = prefs_string(prefs, "_FirmwareNick", NULL);
-    if (text != NULL)
-        set_nickname(s, text);
-    text = prefs_string(prefs, "_CurrentFx", NULL);
-    if (text != NULL)
-        snprintf(s->filter, sizeof s->filter, "%s", text);
-    text = prefs_string(prefs, "_SaveFolder", NULL);
-    if (text != NULL)
-        snprintf(s->save_folder, sizeof s->save_folder, "%s", text);
-
+    const char *text;
+#define INT(name, field, value) s->field = prefs_int(prefs, name, s->field);
+#define BOOLEAN(name, field, value) s->field = prefs_boolean(prefs, name, s->field);
+#define FLOAT(name, field, value) s->field = prefs_float(prefs, name, s->field);
+#define LONG(name, field, value) s->field = prefs_long(prefs, name, s->field);
+#define STRING(name, field, value) \
+    text = prefs_string(prefs, name, NULL); \
+    if (text != NULL) \
+        snprintf(s->field, sizeof s->field, "%s", text);
+#define NICKNAME(name, field, value) \
+    text = prefs_string(prefs, name, NULL); \
+    if (text != NULL) \
+        settings_set_nickname(s, text);
+#include "settings_keys.h"
+    /* DsSettings.withFrameskip() */
     if (s->frameskip_type != 0)
         s->dynamic_resolution = 0;
 }
@@ -597,10 +598,11 @@ static int load(prefs_t *prefs, const char *folder, const char *name)
 
 void config_load(config_t *config, const char *folder, const char *game)
 {
-    char suffix[24] = "", name[64];
+    char suffix[24] = "";
     prefs_t prefs;
 
     memset(config, 0, sizeof *config);
+    snprintf(config->folder, sizeof config->folder, "%s", folder);
 
     load(&prefs, folder, "profiles");
     const char *profile = prefs_string(&prefs, "_current", "Default");
@@ -612,20 +614,30 @@ void config_load(config_t *config, const char *folder, const char *game)
     prefs_free(&prefs);
 
     settings_defaults(&config->global);
-    snprintf(name, sizeof name, "seedless_config%s", suffix);
-    load(&prefs, folder, name);
+    snprintf(config->global_file, sizeof config->global_file, "seedless_config%s", suffix);
+    load(&prefs, folder, config->global_file);
     config->fast_forward = prefs_boolean(&prefs, "_FfwdAtStart", 0);
     settings_read(&config->global, &prefs);
     prefs_free(&prefs);
 
     config->current = config->global;
-    snprintf(name, sizeof name, "pg%s_%d", suffix, (int)java_hash(game));
-    load(&prefs, folder, name);
-    if (prefs_boolean(&prefs, "_HasPerGame", 0))
+    snprintf(config->game_file, sizeof config->game_file, "pg%s_%d", suffix, (int)java_hash(game));
+    load(&prefs, folder, config->game_file);
+    config->has_per_game = prefs_boolean(&prefs, "_HasPerGame", 0);
+    if (config->has_per_game)
         settings_read(&config->current, &prefs);
     prefs_free(&prefs);
 
-    load(&prefs, folder, "ctrl_layout");
+    config_load_layout(config);
+    config_load_keys(config);
+}
+
+/* ControlLayout's places of the two screens */
+void config_load_layout(config_t *config)
+{
+    prefs_t prefs;
+
+    load(&prefs, config->folder, "ctrl_layout");
     float scale = prefs_float(&prefs, "screen_scale", 1);
     float x = prefs_float(&prefs, "screen_offx", 0);
     float y = prefs_float(&prefs, "screen_offy", 0);
@@ -636,8 +648,13 @@ void config_load(config_t *config, const char *folder, const char *game)
     config->bottom.x = prefs_float(&prefs, "bot_offx", x);
     config->bottom.y = prefs_float(&prefs, "bot_offy", y);
     prefs_free(&prefs);
+}
 
-    load(&prefs, folder, "keymap");
+void config_load_keys(config_t *config)
+{
+    prefs_t prefs;
+
+    load(&prefs, config->folder, "keymap");
     keymap_read(&config->keys, &prefs);
     prefs_free(&prefs);
 }

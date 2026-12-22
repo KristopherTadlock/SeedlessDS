@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <float name="rbtn_x" value="1.0E-4" />
+    <string name="background_uri">content://media/picker/0/7</string>
+    <float name="face_s" value="1.3" />
+    <float name="lbtn_s" value="0.6" />
+    <float name="face_y" value="-0.5" />
+    <set name="hidden">
+        <string>btn_x</string>
+        <string>fast_forward</string>
+    </set>
+    <float name="face_x" value="-0.0125" />
+    <float name="bot_offy" value="0.375" />
+    <float name="bot_offx" value="-0.125" />
+    <float name="rbtn_y" value="0.1" />
+    <float name="lbtn_y" value="0.0" />
+    <float name="lbtn_x" value="0.25" />
+    <float name="menu_s" value="0.6" />
+    <float name="ext_scale" value="1.1" />
+    <float name="dpad_x" value="0.0" />
+    <float name="dpad_y" value="0.1" />
+    <float name="bot_scale" value="0.5" />
+    <float name="menu_y" value="0.0" />
+    <float name="menu_x" value="0.0" />
+    <float name="top_scale" value="1.5" />
+    <float name="dpad_s" value="1.0" />
+    <float name="screen_scale" value="1.5" />
+    <float name="startselect_y" value="-0.5" />
+    <float name="startselect_x" value="-0.033333335" />
+    <float name="startselect_s" value="1.3" />
+    <float name="screen_offx" value="0.375" />
+    <float name="screen_offy" value="-0.125" />
+    <float name="extra_s" value="1.0" />
+    <float name="extra_y" value="0.1" />
+    <float name="top_offx" value="0.375" />
+    <float name="extra_x" value="-0.0125" />
+    <float name="rbtn_s" value="1.0" />
+    <float name="top_offy" value="-0.125" />
+</map>

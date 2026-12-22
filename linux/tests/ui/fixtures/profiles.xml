@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <set name="_list">
+        <string>Default</string>
+        <string>Kid's games</string>
+        <string>ポケット</string>
+        <string>adults</string>
+    </set>
+    <string name="_current">Kid's games</string>
+</map>
