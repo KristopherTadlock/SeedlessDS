@@ -1,0 +1,113 @@
+name: Linux
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    if: github.repository_owner == 'KristopherTadlock'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # The core with its Lua, as the package fetches it; not the Android app's
+      # rcheevos.
+      - name: Fetch the core
+        run: |
+          git submodule update --init --recursive --depth 1 core
+          git submodule status --recursive core
+      - name: Install the compiler and libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-14 g++-14 ninja-build cmake pkgconf \
+            libsdl2-dev zlib1g-dev libgles-dev libegl-dev libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri \
+            gcc-arm-none-eabi xvfb xdotool imagemagick
+          gcc-14 --version
+          pkgconf --modversion sdl2
+
+      # As linux/package/seedlessds/seedlessds.mk of thimsy-os builds it: the
+      # third-party archives are there already and nothing is downloaded.
+      - name: Download the third-party archives
+        run: |
+          mkdir -p third-party-dl
+          cd third-party-dl
+          curl -fsSLO --retry 5 https://www.libarchive.org/downloads/libarchive-3.8.9.tar.xz
+          curl -fsSLO --retry 5 https://github.com/selmf/unarr/releases/download/v1.1.1/unarr-1.1.1.tar.xz
+          curl -fsSLO --retry 5 https://www.7-zip.org/a/lzma920.tar.bz2
+          sha256sum -c <<'SUMS'
+          888c934f9d95648ecb9163dc8e23ab80a476ecb81a8f1154704a227b5b676dde  libarchive-3.8.9.tar.xz
+          328efa04ea996dd38916b1247a8cf176ac29b85caf92174e34d31998de4174d2  unarr-1.1.1.tar.xz
+          8ac221acdca8b6f6dd110120763af42b3707363752fc04e63c7bbff76774a445  lzma920.tar.bz2
+          SUMS
+      - name: Build without network
+        run: |
+          sudo unshare -n -- sudo -u "$(id -un)" cmake -S linux -B build -G Ninja \
+            -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14 \
+            -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+            -DSEEDLESS_PLATFORM=linux -DSEEDLESS_THIRD_PARTY_DIR="$PWD/third-party-dl" -DSEEDLESS_PGO=OFF \
+            -DSEEDLESS_TESTS=ON
+          sudo unshare -n -- sudo -u "$(id -un)" cmake --build build > build.log 2>&1 ||
+            { grep -E 'error|FAILED' build.log; tail -60 build.log; exit 1; }
+          echo "Warnings in linux/:"
+          grep -E '/linux/(src|tests)/.*warning' build.log || echo none
+      - name: Install
+        run: |
+          DESTDIR="$PWD/target" cmake --install build
+          # what seedlessds.mk checks
+          test "$(cat target/usr/share/seedlessds/prefs-version)" = 111
+          test -x target/usr/bin/seedlessds
+          for file in LICENSE LICENSING.md core/LICENSE core/third_party/LICENSES.md; do test -s "$file"; done
+          # every file, and nothing else
+          (cd target && find . -type f | sort) > installed.txt
+          {
+            echo ./usr/bin/seedlessds
+            for file in game_database.xml prefs-version config/LC_default.dat \
+                system/nds_bios_arm7_replacement.bin system/nds_bios_arm9_replacement.bin; do
+              echo "./usr/share/seedlessds/$file"
+            done
+            (cd app/src/main/assets && find shaders -type f | sed 's|^|./usr/share/seedlessds/|')
+          } | sort > expected.txt
+          diff expected.txt installed.txt
+          cat installed.txt
+          readelf -d target/usr/bin/seedlessds | grep NEEDED
+          ! readelf -d target/usr/bin/seedlessds | grep -E 'RPATH|RUNPATH'
+          ! readelf -lW target/usr/bin/seedlessds | grep GNU_STACK | grep RWE
+          sudo cp -a target/usr/. /usr/
+          sudo chown -R root:root /usr/bin/seedlessds /usr/share/seedlessds
+      - name: Run the tests of the parts
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Build the core's test game
+        run: |
+          cd core/tests/linux
+          mkdir -p "$GITHUB_WORKSPACE/rom"
+          out=$GITHUB_WORKSPACE/rom
+          for processor in "9 arm946e-s" "7 arm7tdmi"; do
+            set -- $processor
+            arm-none-eabi-gcc -mcpu=$2 -Os -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns \
+              -mfloat-abi=soft -mthumb-interwork -marm -Wall -Wextra -nostdlib -T rom/arm$1.ld \
+              rom/arm$1_start.S rom/arm$1.c -lgcc -o "$out/arm$1.elf"
+            arm-none-eabi-objcopy -O binary "$out/arm$1.elf" "$out/arm$1.bin"
+          done
+          python3 make_nds.py "$out/arm9.bin" "$out/arm7.bin" "$out/smoke.nds"
+      - name: Run the program
+        run: python3 linux/tests/run_game.py /usr/bin/seedlessds rom/smoke.nds build/tests/swap_block.so out
+      - name: Keep the pictures and logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux
+          path: |
+            out/*.png
+            out/*.log
+            build.log
+            installed.txt
