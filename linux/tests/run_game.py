@@ -402,6 +402,213 @@ def test_read_only():
     check(not os.path.exists(copy), "fixed-3: and not in the app's folder")
 
 
+def share_same(first, second):
+    same = sum(first[i:i + 3] == second[i:i + 3] for i in range(0, len(first), 3))
+    return same / (len(first) / 3)
+
+
+def stands_still(game, seconds=1.0):
+    frames = game.shared()["frames9"]
+    time.sleep(seconds)
+    return game.shared()["frames9"] == frames
+
+
+def goes_on(game, seconds=5):
+    frames = game.shared()["frames9"]
+    return game.wait_for(lambda: game.shared()["frames9"] > frames + 20, seconds)
+
+
+def memory(game):
+    """What only this program uses, in kB: not the font files in the cache."""
+    with open(f"/proc/{game.process.pid}/smaps_rollup", encoding="ascii") as file:
+        fields = {line.split(":")[0]: line.split()[1] for line in file if ":" in line and line.rstrip().endswith("kB")}
+    return int(fields["Private_Dirty"])
+
+
+def mapped(game, name):
+    with open(f"/proc/{game.process.pid}/maps", encoding="utf-8", errors="replace") as maps:
+        return name in maps.read()
+
+
+def processor_time(game):
+    """in seconds"""
+    with open(f"/proc/{game.process.pid}/stat", encoding="utf-8", errors="replace") as file:
+        fields = file.read().rsplit(")", 1)[1].split()
+    return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+
+def test_menu():
+    """The menu over the game: it stands still, goes on, and the menu's memory is freed."""
+    roms = folder("menu.roms")
+    game_path = os.path.join(roms, "Smoke (Menu).nds")
+    shutil.copy(rom, game_path)
+    home = folder("menu.home")
+    settings(home, "keymap", HOTKEYS)
+    game = Game("menu", game_path, home=home)
+    if not game.runs() or not check(game.shared() is not None, "menu: the game's memory is found"):
+        game.stop()
+        return
+    time.sleep(1.5)
+    check(not mapped(game, "manrope"), "menu: nothing of it is there while the game runs")
+
+    def opened(number):
+        return game.wait_for(lambda: game.log().count("seedlessds: menu") == number, 3)
+
+    def closed(number):
+        return game.wait_for(lambda: game.log().count("seedlessds: game\n") == number, 3)
+
+    # A held key does not stay held in the game.
+    keys_before = game.shared()["keys"]
+    subprocess.run(["xdotool", "keydown", "Up"], check=True)
+    game.wait_for(lambda: game.shared()["keys"] != keys_before, 3)
+    before = picture("menu-0-game")
+    keys("Escape")
+    check(opened(1), "menu: Escape opens it")
+    subprocess.run(["xdotool", "keyup", "Up"], check=True)
+    time.sleep(0.5)
+    check(stands_still(game), "menu: the game stands still")
+    menu = picture("menu-1-open")
+    same = share_same(before, menu)
+    check(same < 0.5, f"menu: the picture is another one ({same:.0%} the same)")
+    check(mapped(game, "manrope-500.ttf") and mapped(game, "space_grotesk-600.ttf"), "menu: it has the app's fonts")
+    check(picture("menu-1-again") == menu, "menu: nothing moves")
+    used, began = processor_time(game), time.monotonic()
+    time.sleep(2)
+    share = (processor_time(game) - used) / (time.monotonic() - began)
+    check(share < 0.1, f"menu: it takes no processor time while nothing happens ({share:.1%})")
+    keys("Right")
+    time.sleep(0.3)
+    moved = picture("menu-2-moved")
+    same = share_same(menu, moved)
+    check(0.7 < same < 1, f"menu: the cursor moves ({same:.1%} the same)")
+    keys("Return")  # Settings
+    time.sleep(0.3)
+    check(share_same(moved, picture("menu-3-settings")) < 0.98, "menu: another screen opens")
+    keys("Escape")
+    time.sleep(0.3)
+    check(picture("menu-2-back") == moved, "menu: and closes")
+    keys("F2")
+    time.sleep(0.3)
+    check(not [name for name in os.listdir(roms) if name.endswith(".dss")], "menu: the game's keys do nothing there")
+    keys("Escape")
+    check(closed(1), "menu: Escape closes it")
+    check(goes_on(game), "menu: the game goes on")
+    check(game.shared()["keys"] == keys_before, "menu: with no key held")
+    time.sleep(0.5)
+    check(not mapped(game, "manrope"), "menu: its fonts are gone")
+    same = share_same(before, picture("menu-4-closed"))
+    check(same > 0.5, f"menu: the game's picture is back ({same:.0%} the same)")
+
+    # Memory: the first time makes what stays, so the later ones are compared.
+    keys("Escape")
+    opened(2)
+    time.sleep(0.5)
+    with_menu = memory(game)
+    keys("Escape")
+    closed(2)
+    time.sleep(1)
+    first = memory(game)
+    for number in range(3, 23):
+        keys("Escape")
+        opened(number)
+        time.sleep(0.1)
+        keys("Down", "Down", "Escape")
+        closed(number)
+        time.sleep(0.05)
+    time.sleep(1)
+    last = memory(game)
+    print(f"         {with_menu} kB with the menu, {first} kB after it, {last} kB after 20 more")
+    check(with_menu - first > 500, f"menu: closing it frees memory ({with_menu - first} kB)")
+    check(last - first < 1000, f"menu: opening it again and again keeps none ({last - first} kB)")
+    check(goes_on(game), "menu: the game still goes on")
+
+    # Close Lid, the fourth last row, and open it again
+    count = 22
+
+    def choose(steps_back, *then):
+        nonlocal count
+        count += 1
+        keys("Escape")
+        opened(count)
+        keys(*["Right"] * 20)
+        if steps_back:
+            keys(*["Left"] * steps_back)
+        keys(*then)
+        time.sleep(0.4)
+
+    choose(3, "Return")
+    check(closed(count) and "error" not in game.log(), "menu: Close Lid closes the menu")
+    time.sleep(1)
+    choose(3)
+    picture("menu-5-lid")
+    keys("Return")
+    check(closed(count) and goes_on(game), "menu: and the game wakes up again")
+
+    # Reset asks first
+    late = game.shared()["frames9"]
+    choose(1, "Return")
+    picture("menu-6-reset")
+    keys("Return")  # Cancel
+    time.sleep(0.3)
+    check("seedlessds: reset" not in game.log(), "menu: Reset does nothing when it is cancelled")
+    keys("Return")
+    time.sleep(0.2)
+    keys("Right", "Return")
+    check(closed(count) and "seedlessds: reset" in game.log(), "menu: Reset resets")
+    check(game.wait_for(lambda: game.shared()["frames9"] < late, 10), "menu: the game starts again")
+    check(goes_on(game), "menu: and runs")
+
+    # SIGTERM with the menu open
+    keys("Escape")
+    opened(count + 1)
+    game.stop()
+    check(save_is_good(os.path.join(roms, "Smoke (Menu).dsv")), "menu: the save is there")
+
+
+def test_menu_exit():
+    """Escape bound to something else, and Exit in Chinese."""
+    roms = os.path.join(output, "menu.roms")
+    game_path = os.path.join(roms, "Smoke (Menu).nds")
+    home = folder("exit.home")
+    settings(home, "keymap", [("s_4", "int", 111), ("s_2", "int", 132), ("_KeyMapVer", "int", 2)])
+    game = Game("exit", game_path, home=home, env={"LANG": "zh_CN.UTF-8", "LC_ALL": "", "LC_MESSAGES": ""})
+    if not game.runs() or not check(game.shared() is not None, "exit: the game's memory is found"):
+        game.stop()
+        return
+    time.sleep(1)
+    keys("Escape")
+    time.sleep(0.5)
+    check("seedlessds: menu" not in game.log() and goes_on(game), "exit: a bound Escape does not open the menu")
+    config = read(os.path.join(game.data, "shared_prefs/seedless_config.xml")) or b""
+    check(b'<boolean name="_ScreenSwap" value="true" />' in config, "exit: it swaps the screens, and that is saved")
+    game.stop()
+
+    settings(home, "keymap", HOTKEYS)
+    game = Game("exit-2", game_path, home=home, env={"LANG": "zh_CN.UTF-8", "LC_ALL": "", "LC_MESSAGES": ""})
+    if not game.runs():
+        game.stop()
+        return
+    time.sleep(1)
+    keys("Escape")
+    game.wait_for("seedlessds: menu", 3)
+    time.sleep(0.5)
+    picture("exit-1-menu")
+    check(mapped(game, "NotoSansCJK"), "exit: the Chinese font is used")
+    keys(*["Right"] * 20)
+    keys("Return")
+    time.sleep(0.4)
+    picture("exit-2-question")
+    check(game.process.poll() is None, "exit: it asks first")
+    keys("Right", "Return")
+    try:
+        code = game.process.wait(STOP_SECONDS)
+    except subprocess.TimeoutExpired:
+        code = "none"
+        game.process.kill()
+    check(code == 0, f"exit: the program ends with 0 ({code})")
+    check("error" not in game.log().lower(), "exit: no error in the log")
+
+
 def test_bad_files():
     roms = folder("bad.roms")
     for name, data in (("empty.nds", b""), ("text.nds", b"this is not a game\n" * 100), ("broken.zip", b"PK\3\4x")):
@@ -437,7 +644,8 @@ def main():
                 break
             time.sleep(0.1)
         time.sleep(0.5)
-        for test in (test_play, test_stops, test_blocked, test_settings, test_read_only, test_bad_files):
+        for test in (test_play, test_stops, test_blocked, test_settings, test_read_only, test_menu, test_menu_exit,
+                     test_bad_files):
             print(f"== {test.__name__}: {test.__doc__ or ''}", flush=True)
             try:
                 test()

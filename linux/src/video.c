@@ -65,12 +65,12 @@ void video_close(video_t *video)
     memset(video, 0, sizeof *video);
 }
 
-static void make_textures(const video_t *video, const settings_t *settings)
+static void make_textures(const video_t *video)
 {
     int width = (int)(256 * video->scale), height = (int)(192 * video->scale);
     for (int i = 0; i < 2; i++) {
         glBindTexture(GL_TEXTURE_2D, video->textures[i]);
-        if (settings->textures_16bit)
+        if (video->textures_16bit)
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, NULL);
         else
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
@@ -94,7 +94,9 @@ void video_start(video_t *video, nds_t *core, const settings_t *settings)
     video->scale = settings->hires_3d ? settings_scale(settings) : 1;
     glActiveTexture(GL_TEXTURE0);
     glGenTextures(2, video->textures);
-    make_textures(video, settings);
+    video->textures_16bit = settings->textures_16bit;
+    video->hires_3d = settings->hires_3d;
+    make_textures(video);
     nds_clear_screens(core, video->textures[0], video->textures[1]);
 
     glGenBuffers(1, &video->buffer);
@@ -149,16 +151,16 @@ void video_draw_black(void)
     glClear(GL_COLOR_BUFFER_BIT);
 }
 
-void video_draw(video_t *video, nds_t *core, const settings_t *settings)
+void video_draw(video_t *video, nds_t *core)
 {
     const rect_t *top = &video->screens.top, *bottom = &video->screens.bottom;
-    unsigned scale = settings->hires_3d ? recon_page_scale() : video->scale;
+    unsigned scale = video->hires_3d ? recon_page_scale() : video->scale;
 
     video_draw_black();
     glDisable(GL_BLEND);
     if (scale != video->scale && scale >= 1 && scale <= 8) {
         video->scale = scale;
-        make_textures(video, settings);
+        make_textures(video);
         setup_filter(video, core);
     }
     /* A screen that is not shown has an empty quad and the size of the other. */
@@ -178,4 +180,17 @@ void video_draw(video_t *video, nds_t *core, const settings_t *settings)
         .bottom_height = (uint32_t)bottom->h,
     };
     nds_fx_render(core, &frame);
+}
+
+void video_format(video_t *video, nds_t *core, const settings_t *settings)
+{
+    video->scale = settings->hires_3d ? settings_scale(settings) : 1;
+    video->textures_16bit = settings->textures_16bit;
+    video->hires_3d = settings->hires_3d;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glActiveTexture(GL_TEXTURE0);
+    make_textures(video);
+    /* the core's last picture has the old format */
+    nds_clear_screens(core, video->textures[0], video->textures[1]);
+    setup_filter(video, core);
 }

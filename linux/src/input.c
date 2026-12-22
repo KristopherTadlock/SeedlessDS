@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "seedless.h"
+#include "ui.h"
 
 /* bits of the core's nds_input_t, KeyMap's DS keys */
 enum { UP, DOWN, LEFT, RIGHT, A, B, X, Y, L, R, START, SELECT };
@@ -36,6 +37,9 @@ static const uint8_t element_buttons[] = {
     SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT,
 };
 _Static_assert(sizeof element_buttons == sizeof input_elements / sizeof *input_elements, "one button for each element");
+
+/* the places of the two triggers in the tables above */
+#define TRIGGER_ELEMENTS (BIT(6) | BIT(7))
 
 /* The key code Android gives a key of a keyboard, 0 for one it does not know. */
 int input_key_code(SDL_Scancode key)
@@ -76,12 +80,24 @@ static int ds_key(const keymap_t *map, int code)
     return -1;
 }
 
-static void special_key(const input_t *input, int code, int pressed)
+/* Returns 1 for a code that has a function. */
+static int special_key(const input_t *input, int code, int pressed)
 {
     /* a code of the DS keys never has a function too: keymap_read() */
-    for (int function = 1; function < SPECIAL_KEYS; function++)
-        if (code > 0 && input->map->special[function] == code)
+    for (int function = 1; function < SPECIAL_KEYS; function++) {
+        if (code > 0 && input->map->special[function] == code) {
             input->special(input->user, function, pressed);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* A key that opens the menu does so only while it has nothing else to do. */
+static void game_key(const input_t *input, int code, int pressed, int opens_menu)
+{
+    if (!special_key(input, code, pressed) && pressed && opens_menu && ds_key(input->map, code) < 0)
+        ui_open();
 }
 
 /* --- pads --- */
@@ -124,7 +140,7 @@ static pad_t *find_pad(input_t *input, SDL_JoystickID id)
 static void let_go(const input_t *input, const pad_t *pad)
 {
     for (size_t i = 0; i < input_element_count; i++)
-        if (pad->elements & BIT(i) && input->map->special[SPECIAL_MICROPHONE_NOISE] == input_elements[i].code)
+        if (pad->elements & ~pad->ignored & BIT(i) && input->map->special[SPECIAL_MICROPHONE_NOISE] == input_elements[i].code)
             input->special(input->user, SPECIAL_MICROPHONE_NOISE, 0);
 }
 
@@ -144,29 +160,50 @@ static void press(input_t *input, pad_t *pad, int button, int pressed)
         if (elements == pad->elements)
             return;
         pad->elements = elements;
-        special_key(input, input_elements[i].code, pressed);
-        if (pressed && button == SDL_CONTROLLER_BUTTON_GUIDE && ds_key(input->map, input_elements[i].code) < 0)
-            ui_open();
+        int ignored = (pad->ignored & BIT(i)) != 0;
+        if (!pressed)
+            pad->ignored &= ~BIT(i);
+        if (input->captured)
+            ui_key(input_elements[i].code, pressed);
+        else if (!ignored)
+            game_key(input, input_elements[i].code, pressed, button == SDL_CONTROLLER_BUTTON_GUIDE);
     }
+}
+
+static int is_far(int16_t value)
+{
+    return value < -HALF_TRAVEL || value > HALF_TRAVEL;
 }
 
 static void move_axis(input_t *input, pad_t *pad, int axis, int16_t value)
 {
+    /* A screen gets the triggers as keys, whatever they are for the game. */
+    int triggers_are_keys = input->captured || !input->analog_triggers;
+
+    if (!is_far(value))
+        pad->axes_ignored &= ~(1 << axis);
     switch (axis) {
     case SDL_CONTROLLER_AXIS_LEFTX: pad->stick_x = value; break;
     case SDL_CONTROLLER_AXIS_LEFTY: pad->stick_y = value; break;
     case SDL_CONTROLLER_AXIS_TRIGGERLEFT:
         pad->trigger_left = value;
-        if (!input->analog_triggers)
+        if (triggers_are_keys)
             press(input, pad, TRIGGER_LEFT, value > HALF_TRAVEL);
         break;
     case SDL_CONTROLLER_AXIS_TRIGGERRIGHT:
         pad->trigger_right = value;
-        if (!input->analog_triggers)
+        if (triggers_are_keys)
             press(input, pad, TRIGGER_RIGHT, value > HALF_TRAVEL);
         break;
     default: break;
     }
+    if (input->captured && (axis == SDL_CONTROLLER_AXIS_LEFTX || axis == SDL_CONTROLLER_AXIS_LEFTY))
+        ui_stick((float)pad->stick_x / SDL_JOYSTICK_AXIS_MAX, (float)pad->stick_y / SDL_JOYSTICK_AXIS_MAX);
+}
+
+static int axis_of(const pad_t *pad, int axis, int16_t value)
+{
+    return pad->axes_ignored & 1 << axis ? 0 : value;
 }
 
 static uint32_t pad_keys(const input_t *input, const pad_t *pad)
@@ -174,7 +211,7 @@ static uint32_t pad_keys(const input_t *input, const pad_t *pad)
     uint32_t keys = 0, directions = 0;
 
     for (size_t i = 0; i < input_element_count; i++) {
-        if (!(pad->elements & BIT(i)))
+        if (!(pad->elements & ~pad->ignored & BIT(i)))
             continue;
         int key = ds_key(input->map, input_elements[i].code);
         if (key >= 0)
@@ -185,12 +222,14 @@ static uint32_t pad_keys(const input_t *input, const pad_t *pad)
             directions |= BIT(input_elements[i].code - 19 + UP);
     }
     if (directions == 0) {
-        directions |= pad->stick_x < -HALF_TRAVEL ? BIT(LEFT) : pad->stick_x > HALF_TRAVEL ? BIT(RIGHT) : 0;
-        directions |= pad->stick_y < -HALF_TRAVEL ? BIT(UP) : pad->stick_y > HALF_TRAVEL ? BIT(DOWN) : 0;
+        int x = axis_of(pad, SDL_CONTROLLER_AXIS_LEFTX, pad->stick_x);
+        int y = axis_of(pad, SDL_CONTROLLER_AXIS_LEFTY, pad->stick_y);
+        directions |= x < -HALF_TRAVEL ? BIT(LEFT) : x > HALF_TRAVEL ? BIT(RIGHT) : 0;
+        directions |= y < -HALF_TRAVEL ? BIT(UP) : y > HALF_TRAVEL ? BIT(DOWN) : 0;
     }
     if (input->analog_triggers) {
-        keys |= pad->trigger_left > HALF_TRAVEL ? BIT(L) : 0;
-        keys |= pad->trigger_right > HALF_TRAVEL ? BIT(R) : 0;
+        keys |= axis_of(pad, SDL_CONTROLLER_AXIS_TRIGGERLEFT, pad->trigger_left) > HALF_TRAVEL ? BIT(L) : 0;
+        keys |= axis_of(pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, pad->trigger_right) > HALF_TRAVEL ? BIT(R) : 0;
     }
     return keys | directions;
 }
@@ -224,16 +263,24 @@ static int keyboard_event(input_t *input, const SDL_KeyboardEvent *event)
     int pressed = event->state == SDL_PRESSED;
     int code = input_key_code(event->keysym.scancode);
     int key = ds_key(input->map, code);
+    int scancode = event->keysym.scancode;
 
     if (code == 0 || event->repeat)
         return 0;
+    if (input->captured) {
+        ui_key(code, pressed);
+        return 0;
+    }
+    /* A key that was pressed on a screen is let go of there. */
+    uint8_t *held = &input->held[scancode / 8], bit = (uint8_t)(1 << scancode % 8);
+    if (!pressed && !(*held & bit))
+        return 0;
+    *held = (uint8_t)(pressed ? *held | bit : *held & ~bit);
     if (key >= 0) {
         input->keyboard = pressed ? input->keyboard | BIT(key) : input->keyboard & ~BIT(key);
         return 1;
     }
-    special_key(input, code, pressed);
-    if (pressed && (event->keysym.scancode == SDL_SCANCODE_AC_BACK || event->keysym.scancode == SDL_SCANCODE_ESCAPE))
-        ui_open();
+    game_key(input, code, pressed, scancode == SDL_SCANCODE_AC_BACK || scancode == SDL_SCANCODE_ESCAPE);
     return 0;
 }
 
@@ -276,6 +323,12 @@ int input_event(input_t *input, const SDL_Event *event, const screens_t *screens
         pad = find_pad(input, event->cdevice.which);
         if (pad != NULL) {
             let_go(input, pad);
+            if (input->captured) {
+                for (size_t i = 0; i < input_element_count; i++)
+                    if (pad->elements & BIT(i))
+                        ui_key(input_elements[i].code, 0);
+                ui_stick(0, 0);
+            }
             remove_pad(pad);
         }
         return pad != NULL;
@@ -315,6 +368,33 @@ void input_state(const input_t *input, nds_input_t *state)
         state->touch_down = 1;
         state->touch_x = input->touch_x;
         state->touch_y = input->touch_y;
+    }
+}
+
+void input_capture(input_t *input, int on)
+{
+    if (on && !input->captured) {
+        int noise = input->map->special[SPECIAL_MICROPHONE_NOISE];
+        for (int key = 0; key < SDL_NUM_SCANCODES; key++)
+            if (input->held[key / 8] & 1 << key % 8 && noise > 0 && input_key_code((SDL_Scancode)key) == noise)
+                input->special(input->user, SPECIAL_MICROPHONE_NOISE, 0);
+        for (pad_t *pad = input->pads; pad < input->pads + INPUT_PADS; pad++)
+            if (pad->controller != NULL)
+                let_go(input, pad);
+        memset(input->held, 0, sizeof input->held);
+        input->keyboard = 0;
+        input->touching = 0;
+    }
+    input->captured = on;
+    for (pad_t *pad = input->pads; pad < input->pads + INPUT_PADS; pad++) {
+        /* with _AnalogTriggers they are keys only for a screen */
+        if (!on && input->analog_triggers)
+            pad->elements &= ~TRIGGER_ELEMENTS;
+        pad->ignored = pad->elements;
+        pad->axes_ignored = is_far(pad->stick_x) << SDL_CONTROLLER_AXIS_LEFTX
+            | is_far(pad->stick_y) << SDL_CONTROLLER_AXIS_LEFTY
+            | is_far(pad->trigger_left) << SDL_CONTROLLER_AXIS_TRIGGERLEFT
+            | is_far(pad->trigger_right) << SDL_CONTROLLER_AXIS_TRIGGERRIGHT;
     }
 }
 

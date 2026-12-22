@@ -1,0 +1,12 @@
+./usr/bin/seedlessds
+./usr/share/seedlessds/config/LC_default.dat
+./usr/share/seedlessds/fonts/manrope-500.ttf
+./usr/share/seedlessds/fonts/manrope-700.ttf
+./usr/share/seedlessds/fonts/space_grotesk-600.ttf
+./usr/share/seedlessds/game_database.xml
+./usr/share/seedlessds/licenses/DearImGui-MIT.txt
+./usr/share/seedlessds/licenses/Manrope-OFL.txt
+./usr/share/seedlessds/licenses/SpaceGrotesk-OFL.txt
+./usr/share/seedlessds/prefs-version
+./usr/share/seedlessds/system/nds_bios_arm7_replacement.bin
+./usr/share/seedlessds/system/nds_bios_arm9_replacement.bin

@@ -78,6 +78,13 @@ void layout_screens(const settings_t *settings, const nudge_t *top, const nudge_
     screens->bottom = move(settings->swap_screens ? first : second, w, h, bottom);
 }
 
+int layout_same(const settings_t *a, const settings_t *b)
+{
+    return a->integer_scale == b->integer_scale && a->dual_screen_preset == b->dual_screen_preset
+        && a->single_screen == b->single_screen && a->single_bottom == b->single_bottom
+        && a->swap_screens == b->swap_screens && a->layout == b->layout;
+}
+
 static void quad(const rect_t *r, float width, float height, float out[12])
 {
     float left = r->x / width * 2 - 1;
