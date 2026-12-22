@@ -55,8 +55,9 @@ class Product:
             data = os.path.join(home, ".config/seedlessds")
             if server:
                 settings(home, "ra_host_override", [("client_host", "string", server.host)])
-            else:
-                settings(home, "ra_settings", [("enabled", "boolean", "false")])
+            # off until the player turns it on, as in the app
+            if server and token:
+                settings(home, "ra_settings", [("enabled", "boolean", "true")])
             if token:
                 with open(os.path.join(data, "ra_token"), "w", encoding="utf-8") as file:
                     file.write(f"{USER}\n{TOKEN}\n")
@@ -533,6 +534,10 @@ def test_edit():
     play.presses(run.game, play.UP, "a finger on the D-pad")
     play.finger(run.game, "up", 1, 125, 285)
     play.presses(run.game, 0, "is gone")
+    play.finger(run.game, "down", 1, 20, 440)
+    play.presses(run.game, play.DOWN | play.LEFT, "one at its lower left end")
+    play.finger(run.game, "up", 1, 20, 440)
+    play.presses(run.game, 0, "is gone")
     run.menu("edit")
     run.pad("r1", "r1", "r1")
     picture("product-edit-1-chosen")
@@ -552,10 +557,10 @@ def test_edit():
     play.finger(run.game, "up", 1, 165, 232)
     play.presses(run.game, 0, "is gone")
     # the lower left end of the old place is free now
-    play.finger(run.game, "down", 1, 62, 400)
+    play.finger(run.game, "down", 1, 20, 440)
     time.sleep(0.2)
     play.presses(run.game, 0, "the old place is nothing")
-    play.finger(run.game, "up", 1, 62, 400)
+    play.finger(run.game, "up", 1, 20, 440)
     run.menu("controls")
     check(run.closed(), "edit: the controls go")
     time.sleep(0.3)
@@ -595,7 +600,11 @@ def test_retroachievements():
     picture("product-sign-in-2-ready")
     run.pad("down", "a")
     check(run.game.wait_for(lambda: os.path.exists(token), 10), "sign-in: there is a token now")
-    check(run.game.wait_for("the game is known", 10), "sign-in: and the game is known")
+    check("the game is known" not in run.game.log(), "sign-in: it is off")
+    run.pad(*["up"] * 5)
+    run.pad("down", "a")
+    check(run.game.wait_for("the game is known", 10), "sign-in: turned on, the game is known")
+    check('name="enabled" value="true"' in run.prefs("ra_settings"), "sign-in: and it stays on")
     logins = [item[1] for item in server.requests if item[0] == "login2"]
     check(logins[1].get("p") == PASSWORD, "sign-in: the server had the password")
     check(stat.S_IMODE(os.stat(token).st_mode) == 0o600 and (base.read(token) or b"").decode() == f"{USER}\n{TOKEN}\n",
