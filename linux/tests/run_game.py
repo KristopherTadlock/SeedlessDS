@@ -23,6 +23,7 @@ STOP_SECONDS = 5
 MAGIC = struct.pack("<2I", 0x54455354, 0x54455354)
 BACKUP = bytes(0xA5 ^ (i * 17 & 0xFF) for i in range(16))  # rom/shared.h
 BACKUP_ADDRESS = 0x100
+STATE_BYTES = 10000
 
 program, rom, swap_block, output = (os.path.abspath(p) for p in sys.argv[1:5])
 failures = []
@@ -41,6 +42,11 @@ def read(path):
             return file.read()
     except OSError:
         return None
+
+
+def state_size(path):
+    """A state is compressed; the test ROM's is small."""
+    return os.path.getsize(path) if os.path.exists(path) else 0
 
 
 def save_is_good(path):
@@ -213,8 +219,8 @@ def test_play():
         state = os.path.join(roms, "Smoke (Test)_8.dss")
         keys("F2")
         saved_at = game.shared()["frames9"]
-        check(game.wait_for(lambda: os.path.exists(state) and os.path.getsize(state) > 100000, 10),
-              "play: F2 makes a state next to the game")
+        good = game.wait_for(lambda: state_size(state) > STATE_BYTES, 10)
+        check(good, f"play: F2 makes a state next to the game ({state_size(state)} bytes)")
         time.sleep(3)
         later = game.shared()["frames9"]
         keys("F4")
@@ -243,7 +249,7 @@ def test_play():
         os.remove(state)
         keys("F2")
     game.stop()
-    check(os.path.exists(state) and os.path.getsize(state) > 100000, "play: the last state is there")
+    check(state_size(state) > STATE_BYTES, f"play: the last state is there ({state_size(state)} bytes)")
     save = os.path.join(roms, "Smoke (Test).dsv")
     check(save_is_good(save), "play: the save is next to the game")
     check(sorted(os.listdir(roms)) == ["Smoke (Test).dsv", "Smoke (Test).nds", "Smoke (Test)_8.dss"],
@@ -362,6 +368,11 @@ def test_bad_files():
             game.process.kill()
         if not check(code == 1 and "cannot load" in game.log(), f"{name}: a message and 1 ({code})"):
             print(game.log())
+            if shutil.which("gdb"):
+                subprocess.run(["gdb", "-batch", "-ex", "handle SIGUSR1 SIGPIPE nostop noprint", "-ex", "run",
+                                "-ex", "bt 20", "-ex", "info registers", "--args", program, path], check=False,
+                               timeout=60, env={**os.environ, "HOME": game.home, "SDL_AUDIODRIVER": "dummy",
+                                                "SDL_VIDEO_X11_FORCE_EGL": "1"})
     for arguments, want in (([], 2), ([os.path.join(roms, "missing.nds")], 1)):
         done = subprocess.run([program, *arguments], stderr=subprocess.PIPE, check=False)
         check(done.returncode == want and done.stderr, f"{arguments}: {done.returncode}")
