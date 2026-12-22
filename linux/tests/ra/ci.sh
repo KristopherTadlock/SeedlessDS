@@ -23,7 +23,7 @@ for check in thread address,undefined; do
     continue
   fi
   # The same places in memory each time: the check for threads needs them.
-  TSAN_OPTIONS=halt_on_error=0:exitcode=66 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+  TSAN_OPTIONS="halt_on_error=0:exitcode=66:suppressions=$here/tsan.txt" UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
     setarch -R ctest --test-dir "$build-$name" -R '^ra-' --output-on-failure || failed=1
 done
 [ -z "$failed" ]

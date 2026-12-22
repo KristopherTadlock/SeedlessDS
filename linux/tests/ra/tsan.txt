@@ -1,0 +1,3 @@
+# The game's memory is read while the game runs, as in the app: a value that
+# changes at that moment is seen a frame later.
+race:ra::read_memory
