@@ -132,7 +132,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      BEFORE: 3bd4645d1a5c9dacb2a485eadbb1089de44a0c73 # 1.0.1
+      BEFORE: adde6e69f2259b7fe3df2f048d76a85da64d67ef
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Fetch the submodules and the app as it was

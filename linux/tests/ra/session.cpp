@@ -108,6 +108,15 @@ static bool file_is(const std::string &path, bool there)
     return fs::exists(path) == there;
 }
 
+// A text that may be in several lines.
+static bool reads(const std::string &text)
+{
+    std::string all = screen_texts(), want = text;
+    std::erase_if(all, [](char c) { return c == ' ' || c == '|'; });
+    std::erase(want, ' ');
+    return all.find(want) != std::string::npos;
+}
+
 static void write_rom()
 {
     std::string rom(0x1000, '\0');
@@ -271,7 +280,8 @@ static void test_sign_in()
     enter_login("", fake_server::PASSWORD);
     press(KEY_DOWN);
     press(KEY_A);
-    WAIT(ra::state().signed_in);
+    WAIT(ra::state().signed_in && fs::exists(token_file()));
+    ra_frame();
     press_times(KEY_UP, 20);
     CHECK(on_screen(tr(STR_settings_sign_out)));
     CHECK(on_screen("Kim"));
@@ -808,10 +818,10 @@ static void test_lists()
     ui_open();
     ui_push(make_achievements_screen());
     frame();
-    CHECK(on_screen(tr(STR_achievements_sign_in_at_settings_retroachievements_to_see)));
+    CHECK(reads(tr(STR_achievements_sign_in_at_settings_retroachievements_to_see)));
     ui_push(make_leaderboards_screen());
     frame();
-    CHECK(on_screen(tr(STR_leaderboards_sign_in_at_settings_retroachievements_to_see)));
+    CHECK(reads(tr(STR_leaderboards_sign_in_at_settings_retroachievements_to_see)));
     CHECK_EQUAL(fake_server::asked(""), 0); // nobody is asked for anything
     ra_stop();
 }
