@@ -62,6 +62,8 @@ Rules:
 | Entering a text | Android's keyboard | the keyboard of Thimsy's Dual Screen plane, else a dialog for a real keyboard | — |
 | A saved password | shown as dots | the field starts empty | it is not handed to another program |
 | "Edit controls" | for touch only | with buttons too: L and R choose, the D-pad moves, X and Y change the size, Select hides; without a touch screen it has the two screens only | a pad has no pointer |
+| The toolbar of "Edit controls" | stays where it is dragged | goes to the lower end while a pad moves something that it covers | a pad cannot drag it |
+| Speed and 3D scale on an upright picture | over the menu button | below it | both could not be read |
 | Reset in "Edit controls" | at once | asks first | a button is pressed by mistake more easily; it empties the file at once |
 | Dragging a control that is not at 1x | it is slower or faster than the finger | it follows the finger | the app divides by the size twice |
 | The size of a screen above 1x | the slider goes back to 1x | it can keep and lower the size it has | Thimsy's layouts have larger ones |
@@ -78,6 +80,8 @@ Rules:
 | Progress of an achievement | never drawn: `raAchievementList` gives a hundred times the percent | drawn | a mistake of the app; the shared code gives what it gave |
 | Progress beside a save state | `onSaveState` deletes the file that it has just written | it stays, and goes with the state | a mistake of the app |
 | Sound of an unlock | a player of its own | mixed into the game's sound | a second sound device cannot be opened everywhere |
+
+When the program is ended while Thimsy's Quick Menu holds the display, the settings of a screen that is still open are lost and the game's save is kept: the thread that would write them waits for the display, and another one ends the program. The same settings are written when the display is free.
 
 ## RetroAchievements
 
