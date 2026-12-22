@@ -87,6 +87,7 @@ jobs:
         run: ctest --test-dir build --output-on-failure
 
       - name: Build the core's test game
+        if: ${{ !cancelled() }}
         run: |
           cd core/tests/linux
           mkdir -p "$GITHUB_WORKSPACE/rom"
@@ -100,6 +101,7 @@ jobs:
           done
           python3 make_nds.py "$out/arm9.bin" "$out/arm7.bin" "$out/smoke.nds"
       - name: Run the program
+        if: ${{ !cancelled() }}
         run: python3 linux/tests/run_game.py /usr/bin/seedlessds rom/smoke.nds build/tests/swap_block.so out
       - name: Keep the pictures and logs
         if: always()

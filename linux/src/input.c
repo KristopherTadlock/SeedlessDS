@@ -272,12 +272,13 @@ int input_event(input_t *input, const SDL_Event *event, const screens_t *screens
     case SDL_CONTROLLERBUTTONDOWN:
     case SDL_CONTROLLERBUTTONUP:
         pad = find_pad(input, event->cbutton.which);
-        if (pad != NULL)
+        /* SDL lets go of the buttons of a pad that is gone: remove_pad() */
+        if (pad != NULL && SDL_GameControllerGetAttached(pad->controller))
             press(input, pad, event->cbutton.button, event->cbutton.state == SDL_PRESSED);
         return pad != NULL;
     case SDL_CONTROLLERAXISMOTION:
         pad = find_pad(input, event->caxis.which);
-        if (pad != NULL)
+        if (pad != NULL && SDL_GameControllerGetAttached(pad->controller))
             move_axis(input, pad, event->caxis.axis, event->caxis.value);
         return pad != NULL;
     case SDL_KEYDOWN:

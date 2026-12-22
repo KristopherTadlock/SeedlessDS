@@ -501,8 +501,8 @@ static void test_pads(void)
     device = attach_pad();
     pad = SDL_JoystickOpen(device);
     rest(pad);
-    SDL_JoystickSetVirtualButton(pad, SDL_CONTROLLER_BUTTON_START, 1);
     keys_now();
+    SDL_JoystickSetVirtualButton(pad, SDL_CONTROLLER_BUTTON_START, 1);
     CHECK_NUMBER(keys_now(), 1 << 10);
     input_close(&input);
     SDL_JoystickClose(pad);
