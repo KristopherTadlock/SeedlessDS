@@ -143,10 +143,10 @@ void test_custom()
     core = FakeCore();
     test_start(640, 480);
     show(make_cheats_screen());
-    CHECK(on_screen(tr(STR_cheats_no_cheats_in_the_database_for_this_game)));
+    CHECK(has(tr(STR_cheats_no_cheats_in_the_database_for_this_game)));
     press(KEY_A); // nothing is there
     press(KEY_R1);
-    CHECK(on_screen(tr(STR_cheats_add_your_own_cheats_with_the_button)));
+    CHECK(has(tr(STR_cheats_add_your_own_cheats_with_the_button)));
 
     press(KEY_A);
     CHECK(on_screen(tr(STR_cheats_new_custom_code)));
@@ -156,7 +156,7 @@ void test_custom()
     press(KEY_A);
     enter_text("0200abcd 1 12000000 zz");
     CHECK(on_screen("0200ABCD 00000001") && on_screen("12000000 zz"));
-    tap_text(tr(STR_common_save));
+    tap_row(tr(STR_common_save));
     CHECK(on_screen(tr(STR_cheats_invalid_code_format_8_hex_digit_pairs)));
     CHECK(core.customs.empty());
     // the wrong line is entered again
@@ -166,32 +166,32 @@ void test_custom()
     CHECK(on_screen("12000000 00000005"));
     CHECK(!on_screen(tr(STR_cheats_invalid_code_format_8_hex_digit_pairs)));
     core.add_result = 1;
-    tap_text(tr(STR_common_save));
+    tap_row(tr(STR_common_save));
     CHECK(on_screen(tr(STR_cheats_couldn_t_add_the_cheat)));
     core.add_result = 2;
-    tap_text(tr(STR_common_save));
+    tap_row(tr(STR_common_save));
     CHECK(on_screen(tr(STR_cheats_couldn_t_save_the_cheat)));
     core.add_result = 0;
-    tap_text(tr(STR_common_save));
+    tap_row(tr(STR_common_save));
     CHECK_EQUAL(core.customs.size(), 1u);
     CHECK_EQUAL(core.customs.at(0).name, "Gold");
     CHECK(core.customs[0].codes == std::vector<int32_t>({ 0x0200abcd, 1, 0x12000000, 5 }) && !core.customs[0].enabled);
     CHECK(on_screen("Gold") && on_screen(trn(PLURAL_cheats_lines_of_code, 2, 2)));
 
     // the same code again
-    find_down(tr(STR_cheats_add_cheat));
-    tap_text(tr(STR_cheats_add_cheat));
-    tap_text(tr(STR_cheats_code_xxxxxxxx_yyyyyyyy));
+    find_row(tr(STR_cheats_add_cheat));
+    tap_row(tr(STR_cheats_add_cheat));
+    tap_row(tr(STR_cheats_code_xxxxxxxx_yyyyyyyy));
     enter_text("0200ABCD 00000001 12000000 5");
-    tap_text(tr(STR_common_save));
+    tap_row(tr(STR_common_save));
     CHECK(on_screen(tr(STR_cheats_that_cheat_already_exists)));
     // an empty line goes
     tap_text("12000000 00000005");
     press_times(67, 17);
     enter_text("");
     CHECK(!on_screen("12000000 00000005"));
-    tap_text(tr(STR_cheats_enable_cheat));
-    tap_text(tr(STR_common_save));
+    tap_row(tr(STR_cheats_enable_cheat));
+    tap_row(tr(STR_common_save));
     CHECK_EQUAL(core.customs.size(), 2u);
     CHECK(core.customs.at(1).enabled && core.customs[1].name.empty());
     CHECK(on_screen(tr(STR_cheats_unnamed_cheat)) && on_screen(trf(STR_common_active, 1)));
@@ -216,11 +216,11 @@ void test_custom()
     press(KEY_A);
     tap_text("0200ABCD 00000001");
     CHECK(on_screen(tr(STR_cheats_edit_cheat)) && !on_screen(tr(STR_common_ok)));
-    tap_text(tr(STR_common_delete));
+    tap_row(tr(STR_common_delete));
     CHECK_EQUAL(core.customs.size(), 1u);
     CHECK(core.customs.at(0).name.empty());
     press(KEY_L1);
-    CHECK(on_screen(tr(STR_cheats_no_cheats_in_the_database_for_this_game)));
+    CHECK(has(tr(STR_cheats_no_cheats_in_the_database_for_this_game)));
     press(KEY_B);
     CHECK_EQUAL(core.updates, 0);
 }

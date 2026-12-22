@@ -35,7 +35,7 @@ public:
     int next_ms() override
     {
         const int left = this->left();
-        return left <= 0 ? 0 : (left - 1) % 1000 + 1;
+        return left <= 0 || seconds(left) != drawn_ ? 0 : (left - 1) % 1000 + 1;
     }
 
     void draw(float width, float height) override
@@ -45,6 +45,7 @@ public:
             ui_pop(this);
             return;
         }
+        drawn_ = seconds(left_ms);
         const float w = std::min(dp(300), width - dp(16)), room = w - dp(40);
         const std::string text = trf(STR_keymap_press_the_physical_button_for, label_);
         const float title = line_height(18, Face::TITLE), body = draw_paragraph(0, 0, room, text, 13, 0);
@@ -57,8 +58,7 @@ public:
         draw_text_in(x + dp(20), at, room, title, tr(STR_keymap_press_a_key), 18, color::TEXT, Face::TITLE);
         at += title + dp(8);
         at += draw_paragraph(x + dp(20), at, room, text, 13, color::TEXT2, Face::TEXT, 0.5f) + dp(12);
-        const std::string cancel = std::string(tr(STR_common_cancel)) + " (" + std::to_string((left_ms + 999) / 1000)
-            + ")";
+        const std::string cancel = std::string(tr(STR_common_cancel)) + " (" + std::to_string(drawn_) + ")";
         draw_text_in(x + dp(20), at, room, dp(38), cancel, 13, color::GREEN, Face::BOLD);
         if (tapped(x + dp(20), at, room, dp(38)))
             ui_pop(this);
@@ -78,7 +78,9 @@ private:
     std::string label_;
     std::function<void(int)> on_key_;
     const Uint32 until_;
+    int drawn_ = 0;
 
+    static int seconds(int ms) { return (ms + 999) / 1000; }
     int left() const { return static_cast<int>(static_cast<Sint32>(until_ - SDL_GetTicks())); }
 };
 

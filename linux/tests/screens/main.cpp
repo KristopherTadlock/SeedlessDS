@@ -37,8 +37,30 @@ static std::string key_of_screen()
     return all;
 }
 
-void find_down(const std::string &text)
+static std::string without_spaces(std::string text)
 {
+    std::erase_if(text, [](char c) { return c == ' ' || c == '\n'; });
+    return text;
+}
+
+bool has(const std::string &text)
+{
+    std::string all;
+    for (const Drawn &d : drawn)
+        all += d.text;
+    return without_spaces(all).find(without_spaces(text)) != std::string::npos;
+}
+
+void tap_row(const std::string &text)
+{
+    find_row(text);
+    tap_text(text);
+}
+
+void find_row(const std::string &text)
+{
+    if (!on_screen(text))
+        press_times(KEY_UP, 40);
     for (int i = 0; i < 200 && !on_screen(text); i++)
         press(KEY_DOWN);
     if (!on_screen(text)) {

@@ -189,8 +189,8 @@ void test_each_row()
         open_category(row.category);
         if (row.category == PAD)
             press(KEY_DOWN);
-        find_down(tr(row.title));
-        tap_text(tr(row.title));
+        find_row(tr(row.title));
+        tap_row(tr(row.title));
         if (row.kind == RowTest::CHOOSE) {
             press_times(KEY_UP, 20);
             press_times(KEY_DOWN, row.number);
@@ -200,7 +200,7 @@ void test_each_row()
         }
         CHECK(!called("save 0")); // not yet, as in the app
         press(KEY_B);
-        CHECK(on_screen(tr(STR_settings_advanced)) && on_screen(tr(STR_settings_video)));
+        CHECK(on_screen(tr(STR_common_open)) && on_screen(tr(titles[row.category])));
         CHECK(!called("save 0"));
         press(KEY_B);
         CHECK(!ui_is_open());
@@ -262,17 +262,17 @@ void test_exclusive_rows()
     open_settings();
     open_category(VIDEO);
     CHECK(on_screen(tr(STR_settings_off_while_dynamic_3d_resolution_is_on_the_two_never_run_together)));
-    tap_text(tr(STR_settings_frameskip));
+    tap_row(tr(STR_settings_frameskip));
     CHECK(!on_screen(tr(STR_settings_automatic))); // no choices
-    find_down(tr(STR_settings_dynamic_3d_resolution));
-    tap_text(tr(STR_settings_dynamic_3d_resolution));
+    find_row(tr(STR_settings_dynamic_3d_resolution));
+    tap_row(tr(STR_settings_dynamic_3d_resolution));
     press_times(KEY_UP, 20);
-    tap_text(tr(STR_settings_frameskip));
+    tap_row(tr(STR_settings_frameskip));
     CHECK(on_screen(tr(STR_settings_automatic)));
     press(KEY_DOWN);
     press(KEY_DOWN);
     press(KEY_A);
-    find_down(tr(STR_settings_off_while_frameskip_is_on_the_two_never_run_together));
+    find_row(tr(STR_settings_off_while_frameskip_is_on_the_two_never_run_together));
     press(KEY_B);
     press(KEY_B);
     CHECK_EQUAL(fake.global.frameskip_type, 2);
@@ -284,14 +284,14 @@ void test_preset_page()
     test_start(1280, 720);
     open_settings();
     open_category(SCREENS);
-    tap_text(tr(STR_settings_dualscreen_presets_config));
+    tap_row(tr(STR_settings_dualscreen_presets_config));
     CHECK(on_screen(tr(STR_common_keep_ds_ratio)));
     // filling needs a ratio or whole numbers first
-    tap_text(tr(STR_common_fill_width));
-    tap_text(tr(STR_common_keep_ds_ratio));
-    tap_text(tr(STR_presets_same_screen_size));
-    tap_text(tr(STR_common_fill_height));
-    tap_text(tr(STR_common_vertical_alignment));
+    tap_row(tr(STR_common_fill_width));
+    tap_row(tr(STR_common_keep_ds_ratio));
+    tap_row(tr(STR_presets_same_screen_size));
+    tap_row(tr(STR_common_fill_height));
+    tap_row(tr(STR_common_vertical_alignment));
     press(KEY_UP);
     press(KEY_A);
     press(KEY_B);
@@ -309,10 +309,10 @@ void test_preset_page()
     fake.global.dual_screen_preset = 0;
     open_settings();
     open_category(SCREENS);
-    tap_text(tr(STR_settings_dualscreen_presets_config));
+    tap_row(tr(STR_settings_dualscreen_presets_config));
     for (string_id_t id : { STR_common_keep_ds_ratio, STR_presets_same_screen_size, STR_common_integer_scale,
                             STR_common_fill_width, STR_common_fill_height, STR_common_vertical_alignment })
-        tap_text(tr(id));
+        tap_row(tr(id));
     press_times(KEY_B, 3);
     CHECK(!ui_is_open() && !called("save 0"));
 }
@@ -342,7 +342,7 @@ void test_scopes()
     open_settings();
     CHECK(on_screen(tr(STR_settings_global)) && !on_screen(tr(STR_settings_reset_to_global_settings_2)));
     open_category(AUDIO);
-    tap_text(tr(STR_settings_volume));
+    tap_row(tr(STR_settings_volume));
     press(KEY_LEFT);
     press(KEY_B);
     press(KEY_B);
@@ -371,8 +371,8 @@ void test_before_other_screens()
     test_start(1280, 720);
     open_settings();
     open_category(PAD);
-    tap_text(tr(STR_settings_analog_triggers));
-    tap_text(tr(STR_settings_map_gamepad_buttons));
+    tap_row(tr(STR_settings_analog_triggers));
+    tap_row(tr(STR_settings_map_gamepad_buttons));
     CHECK(called("save 0"));
     CHECK(on_screen(tr(STR_keymap_map_controller)));
     press(KEY_B);
@@ -392,14 +392,14 @@ void test_ds_system()
     open_settings();
     open_category(SYSTEM);
 
-    tap_text(tr(STR_settings_nickname));
+    tap_row(tr(STR_settings_nickname));
     press_times(67, 12); // backspace
     enter_text("\xe3\x81\x8f\xe3\x81\xbe" "123456789");
     char name[NICKNAME_BYTES];
 
-    find_down(tr(STR_settings_birthday));
+    find_row(tr(STR_settings_birthday));
     CHECK(on_screen(trf(STR_birthday_month_day, tr(STR_settings_january), 31)));
-    tap_text(tr(STR_settings_birthday));
+    tap_row(tr(STR_settings_birthday));
     press(KEY_UP); // February has no 31
     CHECK(on_screen(tr(STR_settings_february)) && on_screen("29") && !on_screen("31"));
     press(KEY_RIGHT);
@@ -409,10 +409,10 @@ void test_ds_system()
     press(KEY_A);
     CHECK(on_screen(trf(STR_birthday_month_day, tr(STR_settings_february), 29)));
 
-    find_down(tr(STR_settings_custom_date_time));
+    find_row(tr(STR_settings_custom_date_time));
     const std::string date = tr_is_chinese() ? "2024/02/29" : "29/02/2024";
     CHECK(on_screen(trf(STR_date_time_value, date, "13:00")));
-    tap_text(tr(STR_settings_custom_date_time));
+    tap_row(tr(STR_settings_custom_date_time));
     press(KEY_DOWN); // 2023 has no such day
     CHECK(on_screen("2023") && on_screen("28"));
     press_times(KEY_RIGHT, 3);
@@ -421,7 +421,7 @@ void test_ds_system()
     press(KEY_DOWN);
     press(KEY_B);
     CHECK(on_screen(trf(STR_date_time_value, date, "13:00"))); // cancelled
-    tap_text(tr(STR_settings_custom_date_time));
+    tap_row(tr(STR_settings_custom_date_time));
     press(KEY_DOWN);
     press_times(KEY_RIGHT, 3);
     press(KEY_UP);

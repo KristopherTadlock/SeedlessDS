@@ -43,7 +43,7 @@ public:
         if (reread_left_ > 0 && static_cast<Sint32>(SDL_GetTicks() - reread_at_) >= 0)
             reread();
 
-        columns_ = width > height ? 2 : 1;
+        columns_ = width > height && width >= dp(440) ? 2 : 1;
         cursor_.set_items(STATE_SLOTS, columns_);
         std::vector<Hint> hints = { { "", tr(STR_common_navigate) },
                                     { tr(STR_button_a), tr(load_ ? STR_state_load : STR_common_save) } };

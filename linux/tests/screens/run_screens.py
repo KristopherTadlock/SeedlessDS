@@ -318,7 +318,7 @@ def test_large_database():
     picture("screens-large-1-fifty-pages")
     check(used < 5, f"large: fifty pages take {used:.2f} s of the processor")
     print(f"         {before} kB before, {run_game.memory(game)} kB with the list")
-    for _ in range(20):
+    for _ in range(40):
         keys(*["Right"] * 50)
     time.sleep(1)
     picture("screens-large-2-end")

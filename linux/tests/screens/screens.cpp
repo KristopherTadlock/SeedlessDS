@@ -38,14 +38,14 @@ void test_save()
     make_state(9, 2048, 1709208000);
     show(make_state_screen(false));
     const std::string date = tr_is_chinese() ? "2024/02/29 13:00" : "29/02/2024 13:00";
-    CHECK(on_screen(trf(STR_state_slot, 1)) && on_screen(trf(STR_state_kb_2, date, 4)));
-    CHECK(on_screen(tr(STR_state_empty_press_to_save)));
+    CHECK(on_screen(trf(STR_state_slot, 1)) && has(trf(STR_state_kb_2, date, 4)));
+    CHECK(has(tr(STR_state_empty_press_to_save)));
     run_for(100);
     CHECK_EQUAL(core.pictures.size(), 1u); // of what is visible
     CHECK_EQUAL(core.pictures.at(0), std::string("User/savestates/") + app_game() + "_0.dss");
     press_times(KEY_DOWN, 5);
     press(KEY_RIGHT);
-    CHECK(on_screen(tr(STR_state_slot_10)) && on_screen(tr(STR_common_quick)) && on_screen(trf(STR_state_kb_2, date, 2)));
+    CHECK(on_screen(tr(STR_state_slot_10)) && on_screen(tr(STR_common_quick)) && has(trf(STR_state_kb_2, date, 2)));
     run_for(100);
     CHECK_EQUAL(core.pictures.size(), 2u);
 
@@ -57,7 +57,7 @@ void test_save()
     run_for(500);
     make_state(7, 3072, 1709208000 + 60);
     run_for(1000);
-    CHECK(on_screen(trf(STR_state_kb_2, tr_is_chinese() ? "2024/02/29 13:01" : "29/02/2024 13:01", 3)));
+    CHECK(has(trf(STR_state_kb_2, tr_is_chinese() ? "2024/02/29 13:01" : "29/02/2024 13:01", 3)));
     CHECK_EQUAL(core.pictures.size(), 3u);
     // the same slot again: the picture is a new one too
     press(KEY_A);
@@ -140,14 +140,14 @@ void test_key_map()
     // the first press is for A of the DS
     press(KEY_A);
     CHECK(on_screen(tr(STR_keymap_press_a_key)));
-    CHECK(on_screen(trf(STR_keymap_press_the_physical_button_for, tr(STR_button_a))));
-    ui_key(188, 0);     // an end without a start is no press
+    CHECK(has(trf(STR_keymap_press_the_physical_button_for, tr(STR_button_a))));
+    ui_key(104, 0);     // an end without a start is no press
     frame();
     CHECK(on_screen(tr(STR_keymap_press_a_key)));
-    press(188);
-    CHECK(!on_screen(tr(STR_keymap_press_a_key)) && on_screen("BUTTON_1"));
+    press(104);
+    CHECK(!on_screen(tr(STR_keymap_press_a_key)) && on_screen("BUTTON_L2"));
     CHECK(called("keymap"));
-    CHECK_EQUAL(key_map().key(4), 188);
+    CHECK_EQUAL(key_map().key(4), 104);
 
     // a direction and Back are keys as others
     press(KEY_DOWN);
@@ -161,19 +161,19 @@ void test_key_map()
 
     // and is let go of
     press(KEY_Y);
-    CHECK_EQUAL(key_map().key(5), 97);
+    CHECK_EQUAL(key_map().key(5), NO_KEY);
 
     // the functions are behind the keys
     press_times(KEY_DOWN, 11);
     press(KEY_A);
-    CHECK(on_screen(trf(STR_keymap_press_the_physical_button_for, tr(STR_common_fast_forward))));
+    CHECK(has(trf(STR_keymap_press_the_physical_button_for, tr(STR_common_fast_forward))));
     press(KEY_GUIDE);
     CHECK_EQUAL(key_map().special(1), KEY_GUIDE);
     press_times(KEY_DOWN, 20);
     press(KEY_A);
-    CHECK(on_screen(trf(STR_keymap_press_the_physical_button_for, tr(STR_common_turbo_rapid_fire))));
-    press(189);
-    CHECK_EQUAL(key_map().special(9), 189);
+    CHECK(has(trf(STR_keymap_press_the_physical_button_for, tr(STR_common_turbo_rapid_fire))));
+    press(105);
+    CHECK_EQUAL(key_map().special(9), 105);
     press(KEY_Y);
     CHECK(key_map().special(9) < 0);
 
@@ -191,7 +191,7 @@ void test_key_map()
     CHECK_EQUAL(key_map().device(0), "");
     press(KEY_UP);
     press(KEY_LEFT);
-    CHECK(on_screen(tr(STR_keymap_unnamed)) && on_screen("BUTTON_1"));
+    CHECK(on_screen(tr(STR_keymap_unnamed)) && on_screen("BUTTON_L2"));
     press(KEY_LEFT); // around
     CHECK_EQUAL(key_map().profile(), 2);
 
@@ -283,7 +283,7 @@ void test_licenses()
     const std::set<std::string> names = all_texts();
     CHECK(names.count("GPL-3.0") && names.count("00-SeedlessDS-notices") && !names.count("GPL-3.0.txt"));
     show(make_licenses_screen());
-    find_down("GPL-3.0");
+    find_row("GPL-3.0");
     tap_text("GPL-3.0");
     CHECK(screen_texts().find("GNU GENERAL PUBLIC LICENSE") != std::string::npos);
     press_times(KEY_RIGHT, 200);
@@ -293,7 +293,7 @@ void test_licenses()
 
     licenses_folder = place + "/missing";
     show(make_licenses_screen());
-    CHECK(screen_texts().find(tr(STR_licenses_load_error)) != std::string::npos);
+    CHECK(has(tr(STR_licenses_load_error)));
     press(KEY_B);
     CHECK(!ui_is_open());
 }

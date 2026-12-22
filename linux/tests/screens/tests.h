@@ -42,8 +42,11 @@ void make_file(const std::string &path, const std::string &text);
 
 // Opens a screen as the only one, and draws it.
 void show(ScreenPtr screen);
-// Down until a text is visible.
-void find_down(const std::string &text);
+// Whether the texts together have this, however its lines are broken.
+bool has(const std::string &text);
+// Goes to where a text is visible, and touches it.
+void find_row(const std::string &text);
+void tap_row(const std::string &text);
 // All texts of a screen, from the top to the bottom.
 std::set<std::string> all_texts();
 void enter_text(const std::string &text);
