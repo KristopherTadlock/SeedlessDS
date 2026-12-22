@@ -35,9 +35,14 @@ int app_persist_display(app_change_fn change, void *argument);
 /* The internal resolution is another one than the game started with: it counts
  * from the next start on. */
 int app_needs_restart(void);
+/* the internal resolution that the game started with, 1 to 8 */
+unsigned app_core_scale(void);
 /* after a change of keymap.xml and of ctrl_layout.xml */
 void app_keymap_changed(void);
 void app_layout_changed(void);
+/* Shows the two screens at other places without writing them to a file. The
+ * next app_layout_changed() goes back to what the file has. */
+void app_preview_layout(const nudge_t *top, const nudge_t *bottom);
 
 /* --- states --- */
 
@@ -88,7 +93,7 @@ int app_fast_forward(void);
 /* --- the display --- */
 
 int app_has_touch(void);        /* a touch screen is there */
-const screens_t *app_screens(void);
+const screens_t *app_screens(void);     /* and how the picture is turned */
 void app_window_size(int *width, int *height);
 /* Draws the display again soon, for a layer whose picture changed. */
 void app_redraw(void);

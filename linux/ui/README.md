@@ -27,7 +27,7 @@ Tests of a part:
 
 `ui.cpp` keeps a stack of `Screen` objects and draws the upper one, or for dialogs also the one below. Dear ImGui is there for its fonts, its list of shapes and its OpenGL ES 2 renderer only. It has no windows and gets no input: a pad moves one cursor, as in the app. ImGui's context, the textures and the mapped font files are there only while something is visible, and go with the first frame after the menu. While nothing is visible `ui_frame()` asks two functions and returns.
 
-`play_layer` and `ra_layer` are drawn in the same ImGui frame, with the same functions as a screen. The touch controls are under an open screen and not drawn, unless its `see_through()` is true; RetroAchievements' pop-ups are over everything. The whole frame is turned by `play_turn()` after it is drawn, and touches are turned back, so nothing else has to know about it. `ui_event()` gets an event first, then the layers, then the game.
+`play_layer` and `ra_layer` are drawn in the same ImGui frame, with the same functions as a screen. The touch controls are under an open screen and not drawn, unless its `see_through()` is true ("Edit controls" draws its own); RetroAchievements' pop-ups are over everything. The whole frame is turned by `play_turn()` after it is drawn, and touches are turned back, so nothing else has to know about it. `ui_event()` gets an event first, then the layers, then the game.
 
 Rules:
 
@@ -49,7 +49,7 @@ Rules:
 | Subject | The app | Here | Why |
 | --- | --- | --- | --- |
 | Columns of the game menu | 3 on a display that is wider than high, else 1 | 3 from 560 dp on, 2 below that, 1 on an upright or square display | a 4:3 display is 480 dp wide, where names would be cut |
-| "Change layout" | not there with a dual screen preset and a second display | there unless one screen is shown alone | the presets do nothing here without a second display |
+| "Change layout" | not there with a dual screen preset and a second display | there unless one screen is shown alone | a preset only sets the layout here, as in the app without a second display |
 | "Show controls" | always there | only with a touch screen | without one there is nothing to show |
 | `_DisableBackButton` | Back does nothing | kept in the file, but Back and Escape open the menu | often it is the only way in: do not show this switch |
 | Back, Escape and Guide | Back opens the menu, a bound key too | they open it only while they have no DS key or function | the key map goes first |
@@ -61,6 +61,13 @@ Rules:
 | Dialogs | the first button is not marked before a key is pressed | "Cancel" is selected | a pad has no pointer |
 | Entering a text | Android's keyboard | the keyboard of Thimsy's Dual Screen plane, else a dialog for a real keyboard | — |
 | A saved password | shown as dots | the field starts empty | it is not handed to another program |
+| "Edit controls" | for touch only | with buttons too: L and R choose, the D-pad moves, X and Y change the size, Select hides; without a touch screen it has the two screens only | a pad has no pointer |
+| Reset in "Edit controls" | at once | asks first | a button is pressed by mistake more easily; it empties the file at once |
+| Dragging a control that is not at 1x | it is slower or faster than the finger | it follows the finger | the app divides by the size twice |
+| The size of a screen above 1x | the slider goes back to 1x | it can keep and lower the size it has | Thimsy's layouts have larger ones |
+| The dual screen presets | also how a screen fills its panel | only the preset and "Integer scale" | the others act with a second display only; their values stay |
+| Rotation (`_RotationMode`, the vertical layout) | Android turns the display | the picture, the touches and the menu are turned in the window; a square one only upside down; not on a monitor (`THIMSY_OUTPUT`) | the window cannot be turned |
+| Vibration of the touch controls | the device's | only with a motor of the device that SDL finds as a "vibrator" | that of a pad belongs to the game |
 | Hidden settings | — | every setting keeps its value in the file | the files are shared with Android |
 | Order in the XML files | that of a hash map | the order of the file, new names last | Android reads any order; a file that is not changed stays the same bytes |
 | Order of profile names | Java's `compareTo` without case | the same for ASCII, by bytes for other letters | — |

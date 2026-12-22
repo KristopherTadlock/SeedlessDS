@@ -12,7 +12,7 @@ extern const char *const control_ids[CONTROL_GROUPS]; // dpad, face, lbtn, rbtn,
 
 struct ControlLayout {
     struct Place {
-        float x = 0, y = 0; // parts of the window's size, from the control's own place
+        float x = 0, y = 0; // in dp, from the control's own place
         float scale = 1;
     };
     std::array<Place, CONTROL_GROUPS> controls;

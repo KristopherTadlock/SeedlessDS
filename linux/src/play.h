@@ -23,8 +23,8 @@ uint32_t play_touch_keys(void);
 /* A screen opened: let go of everything. */
 void play_release(void);
 
-/* How far the picture is turned, clockwise: 0, 90, 180 or 270 (_RotationMode).
- * The screens of the program turn with it. */
+/* How far the picture is turned, clockwise: 0, 90, 180 or 270 (_RotationMode
+ * and the vertical layout). The screens of the program turn with it. */
 int play_turn(void);
 
 #ifdef __cplusplus

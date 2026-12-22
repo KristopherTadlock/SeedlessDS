@@ -399,11 +399,11 @@ void input_capture(input_t *input, int on)
 }
 
 /* The keys that are held now fire rapidly from here on, or stop to. */
-void input_rapid_fire(input_t *input)
+void input_rapid_fire(input_t *input, uint32_t touch_keys)
 {
     nds_input_t state;
     input_state(input, &state);
-    input->rapid_fire ^= state.keys & RAPID_FIRE_KEYS;
+    input->rapid_fire ^= (state.keys | touch_keys) & RAPID_FIRE_KEYS;
 }
 
 void input_rumble(input_t *input, int on)
