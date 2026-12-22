@@ -2,24 +2,24 @@
 
 The reference is the Android app at commit `3bd4645d1a5c9dacb2a485eadbb1089de44a0c73` (version 1.0.1, versionCode 111): `GameMenu`, `SettingsScreen` and so on in `app/src/main/java/com/seedlessds/app/emu`. The texts in `linux/res/v101` are that commit's `strings.xml` files without a change, because newer ones say things that this version does not do.
 
-## Who has which files
+## What is where
 
-Everything below the first row can be written at the same time. A part changes only its own files; if the foundation lacks something, change the foundation in a commit of its own.
+| Folder | What it has |
+| --- | --- |
+| `src/` | the window, the loop, the pads and keys, the saves and the settings files; `app_api.h` is what the screens may ask for |
+| `ui/`, `ui/model/` | the stack of screens, the shapes and texts, the game menu, dialogs, and the files without a screen |
+| `ui/screens/` | the settings, states, key map, cheats, help and licenses; its own `README.md` |
+| `play/` | the touch controls, "Edit controls", the presets, and how the picture is turned |
+| `ra/` | RetroAchievements |
+| `res/v101`, `tools/`, `third_party/` | the texts, what makes the tables and fonts from them, Dear ImGui |
 
-| Part | Files | Has to give |
-| --- | --- | --- |
-| Foundation | `CMakeLists.txt`, `src/` but `layout.c`, `ui/*`, `ui/model/`, `tools/`, `res/`, `third_party/`, `tests/ui/`, `tests/units.c`, `tests/run_game.py`, `.github/workflows/linux.yml` | what is in `ui/ui.h`, `ui/screen.h`, `ui/widgets.h`, `src/app_api.h` |
-| Screens | `ui/screens/`, `tests/screens/`, `tests/installed.d/screens.txt` | `make_settings_screen()`, `make_state_screen()`, `make_cheats_screen()`, `make_help_screen()` of `ui/parts.h` |
-| Play | `play/`, `src/layout.c`, `tests/play/`, `tests/layout.c`, `tests/layout_test.py`, `tests/installed.d/play.txt` | `src/play.h`, `play_layer` of `src/layer.h`, `make_presets_screen()`, `make_edit_controls_screen()` |
-| RetroAchievements | `ra/`, `tests/ra/`, `tests/installed.d/ra.txt` | `src/ra.h`, `ra_layer`, `make_achievements_screen()`, `make_leaderboards_screen()`, `ra_settings_rows()` |
+`ui/parts.h`, `src/play.h`, `src/ra.h` and `src/layer.h` are all that these folders know of each other. `ui/screens`, `play` and `ra` are OBJECT libraries with a `sources.cmake` each, so a function that two files define is an error of the linker.
 
-Each part has a `sources.cmake` with its sources and libraries. Its stubs (`stubs.c`, `stubs.cpp`, `screens_stub.cpp`) build and do nothing; replace them one by one. The program links the parts as OBJECT libraries, so a function that two files define is an error of the linker.
+Tests:
 
-Tests of a part:
-
-- `tests/PART/CMakeLists.txt` is read if it is there. Use `seedless_target()` for each executable and `add_test()`. For a screen, link `seedless_ui seedless_parts seedless_fake_app` and the part's own objects (`seedless_screens`, `seedless_play` or `seedless_ra`), and use `tests/ui/harness.h`: it presses keys, touches and reads the drawn texts without a display. The fake's versions of `parts.h`, `play.h` and `ra.h` are weak, so the real ones take their place. `check.h` has `CHECK` and `CHECK_EQUAL`.
-- `tests/PART/ci.sh PROGRAM ROM BUILD OUTPUT` runs after `run_game.py`, with the program installed. Pictures and logs in `OUTPUT` are kept.
-- `tests/installed.d/PART.txt` names every file that the part installs, one a line, as `./usr/share/...`. CI fails for a file that is missing or that nothing names.
+- `ctest` has the tests that need no display. For a screen, link `seedless_ui seedless_parts seedless_fake_app` and the objects it is in, and use `tests/ui/harness.h`: it presses keys, touches and reads the drawn texts. The fake's versions of `parts.h`, `play.h` and `ra.h` are weak, so the real ones take their place. `check.h` has `CHECK` and `CHECK_EQUAL`.
+- `tests/run_game.py` and the `ci.sh` of `tests/screens`, `tests/play`, `tests/ra` and `tests/product` use the installed program on a virtual display, with the core's test game. `product` goes through everything with a pad that `devices.c` makes up, and compares time and memory with the program of a commit without screens. Pictures and logs are kept as an artifact of the CI run.
+- `tests/installed.d` names every file that is installed. CI fails for a file that is missing or that nothing names.
 
 ## How it works
 

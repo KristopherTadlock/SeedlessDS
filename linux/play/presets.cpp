@@ -1,23 +1,9 @@
 // PresetsScreen.kt. The rows about how a screen fills its panel are not here:
 // they only act while a second display is attached. Their values stay.
-#include "presets.h"
-
 #include "app_api.h"
+#include "model/settings.h"
 #include "parts.h"
 #include "widgets.h"
-
-void preset_apply(settings_t &settings, int preset)
-{
-    settings.dual_screen_preset = preset;
-    if (preset == 0)
-        return;
-    settings.single_screen = 1;
-    settings.single_bottom = preset == 2;
-    settings.layout = LAYOUT_FULL;
-    settings.swap_screens = 0;
-    settings.external_display_type = 2;
-    settings.external_display_screen = preset == 1;
-}
 
 namespace {
 
@@ -88,7 +74,7 @@ private:
                     draw_icon(Icon::CHECK, place.x + place.w - dp(PAD_X + CHECK_SIZE),
                               place.y + (place.h - dp(CHECK_SIZE)) / 2, CHECK_SIZE, color::GREEN);
             }, [this, i] {
-                change([](settings_t *s, void *value) { preset_apply(*s, *static_cast<int *>(value)); }, i);
+                change([](settings_t *s, void *value) { settings_set_preset(*s, *static_cast<int *>(value)); }, i);
             });
         }
         rows_.header(tr(STR_common_scaling));

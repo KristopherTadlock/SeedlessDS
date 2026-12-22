@@ -83,8 +83,7 @@ set_target_properties(imgui PROPERTIES CXX_STANDARD 20)
 
 # --- the program ---
 
-# Each part has a file of its own with its sources, so that several people can
-# add to the program at once: see ui/README.md.
+# Each folder has a file with its sources: see ui/README.md.
 include(ui/screens/sources.cmake)
 include(play/sources.cmake)
 include(ra/sources.cmake)

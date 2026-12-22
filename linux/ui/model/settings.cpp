@@ -60,6 +60,19 @@ void settings_set_dynamic_resolution(settings_t &settings, bool on)
         settings.frameskip_type = 0;
 }
 
+void settings_set_preset(settings_t &settings, int preset)
+{
+    settings.dual_screen_preset = preset;
+    if (preset == 0)
+        return;
+    settings.single_screen = 1;
+    settings.single_bottom = preset == 2;
+    settings.layout = LAYOUT_FULL;
+    settings.swap_screens = 0;
+    settings.external_display_type = 2;
+    settings.external_display_screen = preset == 1;
+}
+
 static std::string path_of(const config_t *config, const char *name)
 {
     return std::string(config->folder) + "/" + name + ".xml";

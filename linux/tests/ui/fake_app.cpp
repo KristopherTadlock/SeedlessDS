@@ -164,10 +164,28 @@ const layer_t ra_layer = { pop_up_visible, draw_pop_up, nullptr, layer_waits };
 
 // --- parts.h ---
 
+// Only a title and a way back.
+class EmptyScreen : public Screen {
+public:
+    explicit EmptyScreen(string_id_t title) : title_(title) { }
+    void draw(float width, float height) override
+    {
+        scaffold(width, height, tr(title_), "", { default_hints().back() }, [this] { ui_pop(this); });
+    }
+    void key(int code, bool down) override
+    {
+        if (down && key_is_cancel(code))
+            ui_pop(this);
+    }
+
+private:
+    string_id_t title_;
+};
+
 static ScreenPtr noted(const std::string &name, string_id_t title)
 {
     note(name);
-    return make_empty_screen(title);
+    return std::make_unique<EmptyScreen>(title);
 }
 
 WEAK ScreenPtr make_settings_screen(bool per_game)

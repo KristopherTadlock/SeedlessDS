@@ -14,3 +14,7 @@ bool settings_equal(const settings_t &first, const settings_t &second);
 // DsSettings.withFrameskip() and withDynamicRes(): the two exclude each other.
 void settings_set_frameskip(settings_t &settings, int type);
 void settings_set_dynamic_resolution(settings_t &settings, bool on);
+
+constexpr int PRESETS = 3; // off, the top screen here, the bottom screen here
+// DualScreenPresets.apply(): a preset with the other settings that it owns.
+void settings_set_preset(settings_t &settings, int preset);

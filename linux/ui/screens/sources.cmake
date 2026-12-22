@@ -1,5 +1,4 @@
-# The settings, states, cheats and help screens. This part's own file: the main
-# CMakeLists.txt only includes it.
+# The settings, states, cheats and help screens
 #
 #   SEEDLESS_SCREENS_SOURCES    C and C++ files, from this folder on
 #   SEEDLESS_SCREENS_LIBRARIES  what they need besides SDL2 and Dear ImGui

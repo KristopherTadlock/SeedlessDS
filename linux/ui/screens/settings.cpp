@@ -70,24 +70,13 @@ int days_of(int month, int year)
 // and one more step gives 0.29 again.
 int percent(float value) { return static_cast<int>(std::lround(value * 100)); }
 
-// DualScreenPresets.apply()
-void apply_preset(settings_t &settings, int preset)
-{
-    settings.dual_screen_preset = preset;
-    if (preset == 0)
-        return;
-    settings.single_screen = 1;
-    settings.single_bottom = preset == 2;
-    settings.layout = 4;
-    settings.swap_screens = 0;
-    settings.external_display_type = 2;
-    settings.external_display_screen = preset == 1;
-}
-
 class SettingsScreen : public Screen {
 public:
     explicit SettingsScreen(bool per_game)
         : per_game_(per_game), first_(per_game ? *app_settings() : *app_global_settings()), now_(first_) { }
+
+    // The program may end while the screen is open.
+    ~SettingsScreen() override { save(); }
 
     void draw(float width, float height) override
     {
@@ -174,6 +163,7 @@ private:
     {
         ui_confirm(tr(STR_settings_reset_to_global_settings), tr(STR_settings_this_discards_this_game_s_own_settings_and),
                    tr(STR_common_reset), true, [this] {
+                       now_ = first_; // what was changed here goes too
                        app_clear_per_game();
                        ui_pop(this);
                    });
@@ -483,7 +473,7 @@ private:
                      names({ STR_presets_disabled_manual_layout, STR_presets_top_here_bottom_on_tv,
                              STR_presets_bottom_here_top_on_tv }),
                      now_.dual_screen_preset, [this](int number) {
-                         apply_preset(now_, number);
+                         settings_set_preset(now_, number);
                          build();
                      });
         rows_.nav(tr(STR_settings_dualscreen_presets_config),

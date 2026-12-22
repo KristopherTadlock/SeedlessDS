@@ -10,7 +10,7 @@
 #include <unistd.h>
 
 #include "../../play/controls.h"
-#include "../../play/presets.h"
+#include "model/settings.h"
 #include "../ui/harness.h"
 #include "widgets.h"
 
@@ -496,7 +496,7 @@ static void test_presets()
     settings_defaults(&settings);
     settings.swap_screens = 1;
     settings_t changed = settings;
-    preset_apply(changed, 1);
+    settings_set_preset(changed, 1);
     CHECK_EQUAL(changed.dual_screen_preset, 1);
     CHECK_EQUAL(changed.single_screen, 1);
     CHECK_EQUAL(changed.single_bottom, 0);
@@ -504,10 +504,10 @@ static void test_presets()
     CHECK_EQUAL(changed.swap_screens, 0);
     CHECK_EQUAL(changed.external_display_type, 2);
     CHECK_EQUAL(changed.external_display_screen, 1);
-    preset_apply(changed, 2);
+    settings_set_preset(changed, 2);
     CHECK_EQUAL(changed.single_bottom, 1);
     CHECK_EQUAL(changed.external_display_screen, 0);
-    preset_apply(changed, 0);
+    settings_set_preset(changed, 0);
     CHECK_EQUAL(changed.dual_screen_preset, 0);
     CHECK_EQUAL(changed.layout, 4); // the rest stays
 

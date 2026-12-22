@@ -167,6 +167,16 @@ class CheatsScreen : public Screen {
 public:
     CheatsScreen() { read(); }
 
+    // The app has the core read the record again after it is written, while the
+    // next screen may still use its names. Writing it makes the list of active
+    // cheats anew already, so there is no need to. The program may also end
+    // while the screen is open.
+    ~CheatsScreen() override
+    {
+        if (changed_)
+            nds_cheat_update(app_core(), 0);
+    }
+
     void draw(float width, float height) override
     {
         nds_t *core = app_core();
@@ -183,7 +193,7 @@ public:
         hints.push_back({ tr(STR_button_b), tr(STR_common_back) });
         const Box all = scaffold(width, height, tr(STR_common_cheats),
                                  active_ > 0 ? trf(STR_common_active, active_) : tr(STR_cheats_none_active),
-                                 fitting(hints, width), [this] { leave(); });
+                                 fitting(hints, width), [this] { ui_pop(this); });
         const Box place = centered(all, 760);
         const int touched_tab = draw_segments({ place.x + dp(SIDE), place.y + dp(8), place.w - dp(SIDE * 2), dp(34) },
                                               { upper_case(tr(STR_cheats_database)), upper_case(tr(STR_cheats_custom)) },
@@ -261,7 +271,7 @@ public:
             if (current != nullptr)
                 accept(*current);
             break;
-        case MenuCursor::CANCEL: leave(); break;
+        case MenuCursor::CANCEL: ui_pop(this); break;
         case MenuCursor::TAB_BACK: choose_tab(0); break;
         case MenuCursor::TAB_ON: choose_tab(1); break;
         default: break;
@@ -328,15 +338,6 @@ private:
         ui_redraw();
     }
 
-    // The app has the core read the record again after it is written, while the
-    // next screen may still use its names. Writing it makes the list of active
-    // cheats anew already, so there is no need to.
-    void leave()
-    {
-        if (changed_)
-            nds_cheat_update(app_core(), 0);
-        ui_pop(this);
-    }
 
     // --- rows ---
 

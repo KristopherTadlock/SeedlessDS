@@ -495,26 +495,3 @@ void texture_free(ImTextureID texture)
     if (texture != ImTextureID_Invalid && !ui_hooks.no_renderer)
         glDeleteTextures(1, &name);
 }
-
-// --- a screen for what is not written yet ---
-
-namespace {
-class EmptyScreen : public Screen {
-public:
-    explicit EmptyScreen(string_id_t title) : title_(title) { }
-    void draw(float width, float height) override
-    {
-        scaffold(width, height, tr(title_), "", { default_hints().back() }, [this] { ui_pop(this); });
-    }
-    void key(int code, bool down) override
-    {
-        if (down && key_is_cancel(code))
-            ui_pop(this);
-    }
-
-private:
-    string_id_t title_;
-};
-}
-
-ScreenPtr make_empty_screen(string_id_t title) { return std::make_unique<EmptyScreen>(title); }
