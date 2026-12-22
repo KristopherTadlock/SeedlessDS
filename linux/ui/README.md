@@ -49,12 +49,14 @@ Rules:
 | Subject | The app | Here | Why |
 | --- | --- | --- | --- |
 | Columns of the game menu | 3 on a display that is wider than high, else 1 | 3 from 560 dp on, 2 below that, 1 on an upright or square display | a 4:3 display is 480 dp wide, where names would be cut |
-| "Change layout" | not there with a dual screen preset and a second display | there unless one screen is shown alone | a preset only sets the layout here, as in the app without a second display |
 | "Show controls" | always there | only with a touch screen | without one there is nothing to show |
 | `_DisableBackButton` | Back does nothing | kept in the file, but Back and Escape open the menu | often it is the only way in: do not show this switch |
 | Back, Escape and Guide | Back opens the menu, a bound key too | they open it only while they have no DS key or function | the key map goes first |
 | Guide in the menu | — | closes the menu | the key that opened it |
-| Left stick in menus | a step for each axis | a step for the axis that is further out | a stick that is not held straight moved in two directions |
+| Left stick in menus | a step for each axis | a step for the axis that is further out, from the pad whose stick is furthest out; one that is held as a screen opens counts once it has rested | a stick that is not held straight moved in two directions |
+| The triggers with `_AnalogTriggers` | the axes are L and R, and a pad that sends keys as well gives what 104 and 105 are bound to too | what 104 and 105 are bound to, and L and R only while they are bound to nothing | SDL gives one event for a trigger; pressing L besides would undo the binding |
+| "Saved to" of a state | as soon as the core is asked | when the file is there; "Could not save" when the core is done and it is not. Back waits for that, 3 seconds at most | a full card was not noticed |
+| Settings and a key map that cannot be written | nothing says so | a message; the settings count until the program ends, the key map stays as the file has it | a full or worn card |
 | Pictures in the menu | the cover of the game list | the game's own icon, or the first letter of its name for an archive or a game without one | there is no game list |
 | Icons | Material Symbols | shapes drawn after them | no other font is needed |
 | Animations, a list that keeps moving after a drag | there | not there | nothing is drawn while nothing happens |
@@ -80,6 +82,8 @@ Rules:
 | Progress of an achievement | never drawn: `raAchievementList` gives a hundred times the percent | drawn | a mistake of the app; the shared code gives what it gave |
 | Progress beside a save state | `onSaveState` deletes the file that it has just written | it stays, and goes with the state | a mistake of the app |
 | Sound of an unlock | a player of its own | mixed into the game's sound | a second sound device cannot be opened everywhere |
+
+Thimsy's Quick Menu reads the touch screen without taking it away from the program under it, and holds the program's next frame. So a touch reaches a screen only after a picture was shown since the finger went down, and when a frame has waited for 0.2 seconds everything that was touched until then is forgotten, for the screens, the touch controls and the DS's own screen. Keys stay: Escape is what the Quick Menu sends to open the menu here.
 
 When the program is ended while Thimsy's Quick Menu holds the display, the settings of a screen that is still open are lost and the game's save is kept: the thread that would write them waits for the display, and another one ends the program. The same settings are written when the display is free.
 

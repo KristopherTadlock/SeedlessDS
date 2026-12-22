@@ -31,6 +31,8 @@ static void open_menu()
     called("icon");
 }
 
+static bool layout_row;    // "Change layout" is to be there: not with the defaults
+
 // All rows, in the app's order.
 static std::vector<std::string> rows()
 {
@@ -45,7 +47,7 @@ static std::vector<std::string> rows()
         all.push_back(tr(fake.controls ? STR_menu_hide_controls : STR_menu_show_controls));
     all.push_back(tr(STR_common_swap_screens));
     all.push_back(tr(STR_common_dual_screen_presets));
-    if (fake.settings.dual_screen_preset != 0 || !fake.settings.single_screen)
+    if (layout_row)
         all.push_back(tr(STR_menu_change_layout));
     all.push_back(tr(fake.lid ? STR_menu_open_lid : STR_menu_close_lid));
     all.push_back(tr(STR_common_help));
@@ -67,7 +69,9 @@ static void test_rows()
     for (const Size &size : sizes) {
         for (int variant = 0; variant < 3; variant++) {
             start(size);
+            layout_row = variant == 1;
             if (variant == 1) {
+                fake.settings.dual_screen_preset = 0;
                 fake.touch = true;
                 fake.title = "A Rather Long Name of a Game: The Second Part of It";
                 fake.leaderboards = true;
@@ -82,7 +86,7 @@ static void test_rows()
             }
             open_menu();
             const std::vector<std::string> want = rows();
-            CHECK_EQUAL(want.size(), variant == 0 ? 14 : variant == 1 ? 17 : 13);
+            CHECK_EQUAL(want.size(), variant == 1 ? 17 : 13);
             CHECK(on_screen(tr(STR_menu_paused)));
             CHECK(on_screen(tr(fake.per_game ? STR_menu_per_game_settings : STR_menu_global_settings)));
             CHECK(on_screen(tr(fake.per_game ? STR_common_active_3 : STR_menu_global_2)));
@@ -116,6 +120,26 @@ static void test_rows()
     }
 }
 
+// EmulatorScreen.kt: `!(configuredSingle && extDisplayType != 0)`
+static void test_layout_row()
+{
+    for (int preset : { 0, 1, 2 })
+        for (int single : { 0, 1 })
+            for (int external : { 0, 1, 2 }) {
+                test_start();
+                fake.settings.dual_screen_preset = preset;
+                fake.settings.single_screen = single;
+                fake.settings.external_display_type = external;
+                open_menu();
+                const bool wanted = external == 0 || (preset == 0 && single == 0);
+                press_times(KEY_RIGHT, 9); // the row behind the presets
+                CHECK_EQUAL(on_screen(tr(STR_menu_change_layout)), wanted);
+                press(KEY_A);
+                CHECK_EQUAL(called("shortcut 8 0"), wanted);
+                CHECK_EQUAL(called("lid 1"), !wanted);
+            }
+}
+
 static void test_actions()
 {
     static const struct {
@@ -135,6 +159,8 @@ static void test_actions()
     for (bool by_touch : { false, true }) {
         for (const auto &action : actions) {
             test_start();
+            fake.settings.dual_screen_preset = 0;
+            layout_row = true;
             fake.touch = true;
             fake.title = "Smoke";
             fake.leaderboards = true;
@@ -201,6 +227,7 @@ static void test_actions()
 
 static void test_icon()
 {
+    layout_row = false;
     // the letter is there instead of an icon
     test_start();
     open_menu();
@@ -339,6 +366,33 @@ static void test_touch()
     finger(SDL_FINGERUP, help.x + 60, help.y);
     frame();
     CHECK_EQUAL(calls_left(), 0);
+
+    // A tap waits for a picture, and one that Thimsy's Quick Menu got meanwhile
+    // is forgotten: also one whose start was seen before.
+    const Drawn row = *find_text(tr(STR_common_settings));
+    const float x = row.x + 4, y = row.y + 4;
+    finger(SDL_FINGERDOWN, x, y);
+    finger(SDL_FINGERUP, x, y);
+    frame();
+    CHECK_EQUAL(calls_left(), 0);
+    CHECK_EQUAL(ui_next_ms(), 0);
+    ui_forget_touch();
+    frame();
+    frame();
+    CHECK_EQUAL(calls_left(), 0);
+    finger(SDL_FINGERDOWN, x, y);
+    frame();
+    ui_forget_touch();
+    finger(SDL_FINGERUP, x, y);
+    frame();
+    frame();
+    CHECK_EQUAL(calls_left(), 0);
+    CHECK(ui_is_open());
+    finger(SDL_FINGERDOWN, x, y);
+    finger(SDL_FINGERUP, x, y);
+    frame();
+    frame();
+    CHECK(called("settings"));
 
     // turned with the picture
     for (int turn : { 90, 180, 270 }) {
@@ -739,7 +793,7 @@ int main()
         std::cerr << SDL_GetError() << "\n";
         return 1;
     }
-    for (auto test : { test_texts, test_rows, test_actions, test_icon, test_confirm, test_held_keys, test_touch, test_context,
+    for (auto test : { test_texts, test_rows, test_layout_row, test_actions, test_icon, test_confirm, test_held_keys, test_touch, test_context,
                        test_text_entry, test_row_list, test_paragraph, test_choice })
         test();
     test_stop();

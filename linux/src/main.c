@@ -58,6 +58,7 @@ typedef struct {
     char game[NAME_MAX + 1];    /* the file name without its extension */
     int fast_forward;
     unsigned started_scale;     /* the internal resolution the core has */
+    int started_raw_sav;        /* and the kind of the save */
     int lid;
     int redraw;                 /* an open screen has to be drawn again */
     pthread_t player;
@@ -191,7 +192,8 @@ static int stop_game(void)
     }
     while (nds_state_saving(app.core) && now_ms() - began < STOP_MS)
         sleep_ms(5);
-    saves_sync(&app.saves, app.game, app.config.current.raw_sav);
+    /* The core has chosen the file at the start. */
+    saves_sync(&app.saves, app.game, app.started_raw_sav);
     if (!atomic_load(&app.ended)) {
         fprintf(stderr, "seedlessds: the game does not end\n");
         return 0;
@@ -240,11 +242,16 @@ static void *guard(void *argument)
     }
 }
 
+static void forget_touches(void);
+
 static void show_frame(void)
 {
-    atomic_store(&app.swap_began, now_ms());
+    const int64_t began = now_ms();
+    atomic_store(&app.swap_began, began);
     SDL_GL_SwapWindow(app.video.window);
     atomic_store(&app.swap_began, 0);
+    if (now_ms() - began >= SWAP_BLOCKED_MS)
+        forget_touches();
 
     pthread_mutex_lock(&app.pause_lock);
     if (app.paused & PAUSE_GUARD) {
@@ -586,18 +593,10 @@ static void handle_event(const SDL_Event *event)
     input_event(&app.input, event, &app.video.screens, app.video.width, app.video.height);
 }
 
-static void handle_events(void)
+static void send_input(void)
 {
-    SDL_Event event;
     nds_input_t state;
-    int handled = 0;
 
-    while (SDL_PollEvent(&event)) {
-        handled = 1;
-        handle_event(&event);
-    }
-    if (!handled)
-        return;
     input_state(&app.input, &state);
     if (ui_is_open())
         memset(&state, 0, sizeof state);
@@ -607,6 +606,33 @@ static void handle_events(void)
         app.sent = state;
         nds_input_set(app.core, &state);
     }
+}
+
+static void handle_events(void)
+{
+    SDL_Event event;
+    int handled = 0;
+
+    while (SDL_PollEvent(&event)) {
+        handled = 1;
+        handle_event(&event);
+    }
+    if (handled)
+        send_input();
+}
+
+/* What was touched while the display took no frame was Thimsy's Quick Menu: it
+ * reads the touch screen without taking it away. A finger that was down before
+ * may have been the one on the menu, too. The keys stay: Escape is how the
+ * Quick Menu opens the menu of this program. */
+static void forget_touches(void)
+{
+    SDL_PumpEvents();
+    SDL_FlushEvents(SDL_FINGERDOWN, SDL_FINGERMOTION);
+    ui_forget_touch();
+    play_release();
+    input_forget_touch(&app.input);
+    send_input();
 }
 
 static void poll_rumble(void)
@@ -738,6 +764,7 @@ static int start_game(void)
     platform.audio = audio_callbacks;
 
     app.started_scale = settings_scale(settings);
+    app.started_raw_sav = settings->raw_sav;
     recon_set_scale(app.started_scale, 1);
     recon_drs_set(settings->dynamic_resolution && settings->hires_3d, 2);
     app.core = nds_create(&platform, 0, SETTINGS_VERSION);

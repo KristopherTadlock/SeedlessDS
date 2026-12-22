@@ -184,7 +184,8 @@ private:
         }
         add(Icon::SWAP, STR_common_swap_screens, [] { app_shortcut(SPECIAL_SWAP_SCREENS, 0); ui_close_all(); });
         add(Icon::DASHBOARD, STR_common_dual_screen_presets, [] { open(make_presets_screen()); });
-        if (settings->dual_screen_preset != 0 || !settings->single_screen)
+        // not while a second display would have the other screen
+        if (!((settings->dual_screen_preset != 0 || settings->single_screen) && settings->external_display_type != 0))
             add(Icon::DASHBOARD, STR_menu_change_layout, [] { app_shortcut(SPECIAL_CYCLE_LAYOUTS, 0); ui_close_all(); });
         add(Icon::MOON, app_lid_closed() ? STR_menu_open_lid : STR_menu_close_lid,
             [] { app_set_lid(!app_lid_closed()); ui_close_all(); });

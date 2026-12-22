@@ -418,8 +418,13 @@ def test_rebind():
     run.pad("r3")
     picture("product-rebind")
     check('name="k_4" value="107"' in run.prefs("keymap"), "rebind: it is in the file")
+    run.pad("down", "a")
+    run.pad("l2")
+    check('name="k_5" value="104"' in run.prefs("keymap"), "rebind: the left trigger is, too")
     run.leave()
     run.ds("r3", play.A, "now it is A")
+    run.ds("l2", play.B, "the trigger is B, and not L as well")
+    run.ds("r2", play.R, "the other one is still R")
     run.hold("a")
     time.sleep(0.3)
     play.presses(run.game, 0, "and the lower button is nothing")
@@ -469,6 +474,50 @@ def test_states():
     check(not os.path.exists(state), "states: it is deleted")
     run.leave()
     run.stop()
+
+
+def test_failed_state():
+    """A state that cannot be written: the program says so, and not that it is saved."""
+    run = Product("failed-state")
+    if not run.good:
+        run.stop()
+        return
+    os.makedirs(os.path.join(run.roms, "Smoke (Pad)_0.dss"))  # in the way of the file
+    run.menu("save")
+    run.pad("a")
+    check(run.game.wait_for("the state is not written", 10), "failed: the core has given up")
+    time.sleep(0.2)
+    picture("product-failed-state")
+    run.pad("down", "down", "a")
+    state = os.path.join(run.roms, "Smoke (Pad)_4.dss")  # two in a row
+    check(run.game.wait_for(lambda: base.state_size(state) > base.STATE_BYTES, 10), "failed: another slot works")
+    time.sleep(0.5)
+    picture("product-failed-state-then")
+    check(run.game.log().count("the state is not written") == 1, "failed: and nothing is said against it")
+    run.leave()
+    run.stop()
+
+
+def test_raw_save():
+    """The kind of the save is changed while the game runs: the one the core writes goes to the card at the end."""
+    log = os.path.join(base.output, "product-syncs.log")
+    if os.path.exists(log):
+        os.remove(log)
+    run = Product("raw", env={"SYNC_LOG": log})
+    if not run.good:
+        run.stop()
+        return
+    run.menu("settings")
+    run.category(SAVES)
+    run.pad(*["down"] * 12, "a")
+    run.leave()
+    check(run.saved("_RawSavFormat") == "true", "raw: the switch is in the file")
+    saved = run.save_in_game()
+    run.stop()
+    check(saved and base.saved_number(run.save) == saved, "raw: the core writes the file it has had since the start")
+    check(not os.path.exists(run.save[:-4] + ".sav"), "raw: there is no other")
+    lines = (base.read(log) or b"").decode().splitlines()
+    check("main " + run.save in lines, f"raw: the program has put it on the card at the end: {lines[-4:]}")
 
 
 def test_cheats():
@@ -754,6 +803,67 @@ def test_blocked():
     check(saved and base.saved_number(run.save) == saved, "blocked: SIGTERM then keeps the save")
 
 
+def test_blocked_touch():
+    """What is touched on the Quick Menu, which reads the touch screen without taking it away."""
+    block = os.path.join(base.output, "product-touch-block")
+    run = Product("blocked-touch", config=[("_HideControlsWithGamepad", "boolean", "false")], touch=True, block=block)
+    game = run.game
+    if not run.good:
+        run.stop()
+        return
+    game.pipe = run.touch_pipe
+
+    def tap(x, y):
+        play.finger(game, "down", 1, x, y)
+        play.finger(game, "up", 1, x, y)
+
+    def held(count):
+        open(block, "w", encoding="ascii").close()
+        return game.log().count("goes on") + count
+
+    # over a screen: nothing is drawn there, so the first touch is what makes a frame
+    state = os.path.join(run.roms, "Smoke (Pad)_0.dss")
+    run.menu("save")
+    after = held(1)
+    time.sleep(0.3)
+    tap(200, 146)
+    check(game.wait_for(lambda: game.log().count("paused") == after, 3), "blocked-touch: the Quick Menu is noticed")
+    tap(200, 146)
+    play.finger(game, "down", 1, 200, 146)
+    time.sleep(0.3)
+    os.remove(block)
+    check(game.wait_for(lambda: game.log().count("goes on") == after, 3), "blocked-touch: it is gone")
+    play.finger(game, "up", 1, 200, 146)
+    time.sleep(1.5)
+    check(not os.path.exists(state), "blocked-touch: nothing was saved")
+    check(stands_still(game, 0.3), "blocked-touch: the screen is still open")
+    picture("product-blocked-touch")
+    tap(200, 146)
+    check(game.wait_for(lambda: base.state_size(state) > base.STATE_BYTES, 10), "blocked-touch: a touch after it saves")
+    run.leave()
+
+    # over the game: the menu button, the D-pad, and a finger that was down before
+    play.finger(game, "down", 2, 125, 285)
+    play.presses(game, play.UP, "a finger on the D-pad")
+    after = held(1)
+    check(game.wait_for(lambda: game.log().count("paused") == after, 3), "blocked-touch: the Quick Menu is open again")
+    tap(320, 42)
+    play.finger(game, "down", 1, 581, 347)
+    time.sleep(0.2)
+    os.remove(block)
+    check(game.wait_for(lambda: game.log().count("goes on") == after, 3), "blocked-touch: and gone")
+    time.sleep(0.5)
+    play.presses(game, 0, "nothing of it reaches the game")
+    check(game.log().count("seedlessds: menu") == run.opened, "blocked-touch: nor the menu button")
+    play.finger(game, "up", 1, 581, 347)
+    play.finger(game, "up", 2, 125, 285)
+    play.finger(game, "down", 1, 581, 347)
+    play.presses(game, play.A, "a new touch is the game's")
+    play.finger(game, "up", 1, 581, 347)
+    play.presses(game, 0, "and ends")
+    run.stop()
+
+
 def main():
     display = subprocess.Popen(["Xvfb", base.DISPLAY, "-screen", "0", f"{WIDTH}x{HEIGHT}x24", "-nolisten", "tcp"],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -764,8 +874,9 @@ def main():
                 break
             time.sleep(0.1)
         time.sleep(0.5)
-        for test in (test_every_screen, test_chinese, test_setting, test_rebind, test_states, test_cheats, test_layouts,
-                     test_edit, test_retroachievements, test_end, test_blocked):
+        for test in (test_every_screen, test_chinese, test_setting, test_rebind, test_states, test_failed_state, test_raw_save,
+                     test_cheats, test_layouts, test_edit, test_retroachievements, test_end, test_blocked,
+                     test_blocked_touch):
             print(f"== {test.__name__}: {test.__doc__}", flush=True)
             try:
                 test()

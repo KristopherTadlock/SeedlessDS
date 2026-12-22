@@ -471,15 +471,25 @@ static void test_pads(void)
     SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 0);
     CHECK_NUMBER(keys_now(), 0);
 
-    /* _AnalogTriggers on: L and R */
+    /* _AnalogTriggers on: what they are bound to, else L and R */
     SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERLEFT, 32767);
-    CHECK_NUMBER(keys_now(), 1 << 8);
+    CHECK_NUMBER(keys_now(), 0);
+    CHECK_NUMBER(specials[SPECIAL_FAST_FORWARD * 2 + 1], 1);
     SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERLEFT, -20000);
     SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 10000);
     CHECK_NUMBER(keys_now(), 1 << 9);
+    CHECK_NUMBER(specials[SPECIAL_FAST_FORWARD * 2], 1);
+    map.ds[4] = 105;
+    CHECK_NUMBER(keys_now(), 1 << 4);
+    map.ds[4] = 96;
+    map.special[SPECIAL_FAST_FORWARD] = -1;
     rest(pad);
     CHECK_NUMBER(keys_now(), 0);
-    CHECK_NUMBER(specials[SPECIAL_FAST_FORWARD * 2 + 1], 0);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERLEFT, 32767);
+    CHECK_NUMBER(keys_now(), 1 << 8);
+    map.special[SPECIAL_FAST_FORWARD] = 104;
+    rest(pad);
+    CHECK_NUMBER(keys_now(), 0);
 
     /* two pads press together */
     int second_device = attach_pad();
@@ -707,6 +717,48 @@ static void test_capture(void)
     rest(pad);
     key(SDL_SCANCODE_UP, 0, 0);
     CHECK_NUMBER(keys_now(), 0);
+
+    /* a finger that is down is the game's no more when it was for the Quick Menu */
+    finger(SDL_FINGERDOWN, 1, 480, 360);
+    CHECK_NUMBER(held_keys(), 1u << 31);
+    input_forget_touch(&input);
+    CHECK_NUMBER(held_keys(), 0);
+    finger(SDL_FINGERMOTION, 1, 490, 360);
+    CHECK_NUMBER(held_keys(), 0);
+    finger(SDL_FINGERUP, 1, 490, 360);
+
+    /* a stick that is held as a screen opens moves nothing there until it has rested */
+    int second_device = attach_pad();
+    SDL_Joystick *second = SDL_JoystickOpen(second_device);
+    rest(second);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 32767);
+    CHECK_NUMBER(keys_now(), 1 << 1);
+    input_capture(&input, 1);
+    ui_x = ui_y = 9;
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 32000);
+    keys_now();
+    CHECK(ui_x == 0 && ui_y == 0);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 0);
+    keys_now();
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 32767);
+    keys_now();
+    CHECK(ui_y == 1);
+    /* a second pad that lies there does not let go of it */
+    SDL_JoystickSetVirtualAxis(second, SDL_CONTROLLER_AXIS_LEFTX, 900);
+    keys_now();
+    CHECK(ui_x == 0 && ui_y == 1);
+    /* and takes over when the first one goes back, or away */
+    SDL_JoystickSetVirtualAxis(second, SDL_CONTROLLER_AXIS_LEFTX, -30000);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 100);
+    keys_now();
+    CHECK(ui_x < -0.9f && ui_y == 0);
+    SDL_JoystickClose(second);
+    SDL_JoystickDetachVirtual(second_device);
+    keys_now();
+    CHECK(ui_x == 0 && ui_y > 0 && ui_y < 0.1f);
+    rest(pad);
+    keys_now();
+    input_capture(&input, 0);
 
     /* a pad that goes while a screen is open lets go of its keys there */
     input_capture(&input, 1);

@@ -43,6 +43,9 @@ struct Ui {
     float scale = 1;
     Pointer pointer = {};
     bool tap = false;
+    // Until a picture is out after the finger went down, no screen sees it: a
+    // frame that waits for Thimsy's Quick Menu shows that the touch was for that.
+    bool new_touch = false, new_tap = false;
     SDL_FingerID finger = 0;
 
     std::string message;
@@ -74,7 +77,7 @@ static void changed()
 {
     ui.dirty = true;
     ui.repeat = 0;
-    ui.tap = false;
+    ui.tap = ui.new_tap = false;
 }
 
 void ui_push(ScreenPtr screen)
@@ -210,7 +213,8 @@ static void touch(const SDL_TouchFingerEvent &event)
         p.start_y = p.y;
         p.down = true;
         p.dragging = false;
-        ui.tap = false;
+        ui.tap = ui.new_tap = false;
+        ui.new_touch = true;
     } else if (!p.down || event.fingerId != ui.finger) {
         return;
     } else {
@@ -219,9 +223,16 @@ static void touch(const SDL_TouchFingerEvent &event)
             p.dragging = true;
         if (event.type == SDL_FINGERUP) {
             p.down = false;
-            ui.tap = !p.dragging;
+            (ui.new_touch ? ui.new_tap : ui.tap) = !p.dragging;
         }
     }
+    ui.dirty = true;
+}
+
+extern "C" void ui_forget_touch(void)
+{
+    ui.pointer = {};
+    ui.tap = ui.new_touch = ui.new_tap = false;
     ui.dirty = true;
 }
 
@@ -394,7 +405,7 @@ static void draw_screens()
     first = first > 0 ? first - 1 : 0;
     // a screen below the upper one is not to use the tap
     bool tap = ui.tap;
-    Pointer pointer = ui.pointer;
+    const Pointer real = ui.pointer, pointer = ui.new_touch ? Pointer{} : real;
     for (size_t i = first; i < ui.stack.size(); i++) {
         bool upper = i + 1 == ui.stack.size();
         ui.tap = upper && tap;
@@ -408,8 +419,13 @@ static void draw_screens()
         if (upper)
             tap = ui.tap; // it may be used up, and another screen be open now
     }
-    ui.pointer = pointer;
+    ui.pointer = real;
     ui.tap = false;
+    if (ui.new_touch) { // the next frame has it
+        ui.tap = ui.new_tap;
+        ui.new_touch = ui.new_tap = false;
+        ui.dirty = true;
+    }
 }
 
 extern "C" void ui_frame(int width, int height)

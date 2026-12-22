@@ -227,12 +227,14 @@ void input_close(input_t *input);
 /* Returns 1 when the state may have changed. */
 int input_event(input_t *input, const SDL_Event *event, const screens_t *screens, int width, int height);
 void input_state(const input_t *input, nds_input_t *state);
+void input_forget_touch(input_t *input);
 /* `touch_keys` are the DS keys that are held on the touch controls. */
 void input_rapid_fire(input_t *input, uint32_t touch_keys);
 void input_rumble(input_t *input, int on);
 /* While a screen is open, every key goes to ui_key() and the stick to
  * ui_stick(), and the game gets nothing: what is held is let go of. When it
- * closes, keys that are still held count once they are pressed again. */
+ * closes, keys that are still held count once they are pressed again. A stick
+ * or trigger that is held at either moment counts once it has rested. */
 void input_capture(input_t *input, int on);
 
 /* --- saves.c --- */

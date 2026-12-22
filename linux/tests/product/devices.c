@@ -10,6 +10,8 @@
  *               "commit" and the text in a second line, or "cancel"
  *   SWAP_TIMES  a file that gets two numbers of eight bytes for each frame:
  *               the time, and the processor time of the thread, in ns
+ *   SYNC_LOG    a file that gets a line for each fsync(): "main" or "other" for
+ *               the thread, and the file's path
  */
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -17,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -156,6 +159,27 @@ void thimsy_plane_osk_close(void)
     char path[4096];
     plane_file("open", path, sizeof path);
     unlink(path);
+}
+
+/* --- the files --- */
+
+EXPORT int fsync(int fd)
+{
+    const char *name = getenv("SYNC_LOG");
+    if (name != NULL) {
+        char link[64], path[4096], line[4200];
+        snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+        ssize_t length = readlink(link, path, sizeof path - 1);
+        path[length > 0 ? length : 0] = 0;
+        int size = snprintf(line, sizeof line, "%s %s\n", gettid() == getpid() ? "main" : "other", path);
+        int log = open(name, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
+        if (log >= 0) {
+            if (write(log, line, (size_t)size) != size)
+                fprintf(stderr, "devices: error: cannot write %s\n", name);
+            close(log);
+        }
+    }
+    return (int)syscall(SYS_fsync, fd);
 }
 
 /* --- the frames --- */

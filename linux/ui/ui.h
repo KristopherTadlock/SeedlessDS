@@ -29,6 +29,10 @@ int ui_event(const SDL_Event *event);
 void ui_key(int code, int pressed);
 void ui_stick(float x, float y);
 
+/* The finger that is down was for something else, and so was a tap that no
+ * screen has had yet. */
+void ui_forget_touch(void);
+
 /* before OpenGL goes */
 void ui_stop(void);
 
