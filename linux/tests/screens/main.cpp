@@ -5,7 +5,7 @@
 #include "screens.h"
 #include "tests.h"
 
-std::string place, licenses;
+std::string place, prefs_place, licenses;
 
 std::string file_text(const std::string &path)
 {

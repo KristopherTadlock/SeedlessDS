@@ -211,6 +211,38 @@ void test_each_row()
     }
 }
 
+// A card that is full: the player hears of it, once.
+void test_not_written()
+{
+    const std::string message = trf(STR_state_could_not_save_to, app_prefs_folder());
+    test_start();
+    fake.save_result = -1;
+    ui_open();
+    ui_push(make_settings_screen(false));
+    frame();
+    open_category(AUDIO);
+    press(KEY_A);
+    press(KEY_B);
+    CHECK(!has(message));
+    press(KEY_B);
+    CHECK(called("save 0") && !called("save 0"));
+    CHECK(ui_is_open() && on_screen(tr(STR_menu_paused)) && has(message));
+
+    // back to the global ones
+    test_start();
+    fake.per_game = true;
+    fake.save_result = -1;
+    ui_open();
+    ui_push(make_settings_screen(true));
+    frame();
+    press(KEY_UP);
+    press(KEY_A);
+    press(KEY_RIGHT);
+    press(KEY_A);
+    CHECK(called("clear"));
+    CHECK(ui_is_open() && on_screen(tr(STR_menu_paused)) && has(message));
+}
+
 // What the app has for Android only, and here would do nothing or mislead.
 void test_hidden_rows()
 {
@@ -498,6 +530,7 @@ void test_settings()
     test_exclusive_rows();
     test_preset_page();
     test_scopes();
+    test_not_written();
     test_before_other_screens();
     test_ds_system();
     test_sizes();

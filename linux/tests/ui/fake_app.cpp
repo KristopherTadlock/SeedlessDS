@@ -38,7 +38,7 @@ int app_save_settings(int per_game, const settings_t *settings)
         if (!fake.per_game)
             fake.settings = changed;
     }
-    return 0;
+    return fake.save_result;
 }
 
 int app_clear_per_game(void)
@@ -46,7 +46,7 @@ int app_clear_per_game(void)
     note("clear");
     fake.per_game = false;
     fake.settings = fake.global;
-    return 0;
+    return fake.save_result;
 }
 
 int app_persist_display(app_change_fn change, void *argument)

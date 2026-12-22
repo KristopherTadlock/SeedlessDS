@@ -21,6 +21,8 @@ int nds_snapshot_file(nds_t *, const char *path, void *top, void *bottom)
     return core.picture_result;
 }
 
+int nds_state_saving(nds_t *) { return core.saving; }
+
 int nds_cheat_count(nds_t *) { return static_cast<int>(core.cheats.size()); }
 int nds_cheat_enabled(nds_t *, int i) { return core.cheats.at(at(i)).enabled; }
 void nds_cheat_set_enabled(nds_t *, int i, int on) { core.cheats.at(at(i)).enabled = on != 0; }
@@ -64,7 +66,7 @@ int nds_cheat_add_custom(nds_t *, const char *name, const int32_t *codes, uint32
 // --- the app's files ---
 
 const char *app_home(void) { return place.c_str(); }
-const char *app_prefs_folder(void) { return place.c_str(); }
+const char *app_prefs_folder(void) { return prefs_place.empty() ? place.c_str() : prefs_place.c_str(); }
 
 int app_state_path(int slot, char *path, size_t size)
 {

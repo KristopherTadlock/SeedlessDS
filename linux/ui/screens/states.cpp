@@ -14,8 +14,8 @@ namespace {
 
 constexpr int WIDTH = 256, HEIGHT = 192;
 constexpr int LAST_SLOT = STATE_SLOTS - 1;      // the app calls it the quick one
-constexpr Uint32 REREAD_MS = 400;
-constexpr int REREADS = 25;
+// a save: how often to look, how long at most, and how long after Back
+constexpr Uint32 LOOK_MS = 50, LONGEST_MS = 10000, LEAVE_MS = 3000;
 constexpr float THUMB_W = 84, THUMB_H = 63, INNER = 12, GAP = 8;
 
 struct Slot {
@@ -23,6 +23,7 @@ struct Slot {
     time_t time = 0;
     long nanoseconds = 0;
     long long size = 0;
+    ino_t file = 0;                 // times on a card can be two seconds apart
     bool looked = false;            // for a picture
     ImTextureID picture = ImTextureID_Invalid;
 };
@@ -40,8 +41,7 @@ public:
 
     void draw(float width, float height) override
     {
-        if (reread_left_ > 0 && static_cast<Sint32>(SDL_GetTicks() - reread_at_) >= 0)
-            reread();
+        look_after_save();
 
         columns_ = width > height && width >= dp(440) ? 2 : 1;
         cursor_.set_items(STATE_SLOTS, columns_);
@@ -52,7 +52,7 @@ public:
         hints.push_back({ tr(STR_button_b), tr(STR_common_cancel) });
         const Box all = scaffold(width, height, tr(load_ ? STR_common_load_state : STR_common_save_state),
                                  tr(load_ ? STR_state_pick_a_state : STR_state_pick_a_slot), fitting(hints, width),
-                                 [this] { ui_pop(this); });
+                                 [this] { leave(); });
         const Box place = centered(all, 760);
         const float x = place.x + dp(16), w = place.w - dp(32), gap = dp(GAP);
         const float card = (w - gap * static_cast<float>(columns_ - 1)) / static_cast<float>(columns_);
@@ -111,16 +111,14 @@ public:
         switch (cursor_.key(code)) {
         case MenuCursor::MOVED: follow_ = true; break;
         case MenuCursor::ACCEPT: use(cursor_.index); break;
-        case MenuCursor::CANCEL: ui_pop(this); break;
+        case MenuCursor::CANCEL: leave(); break;
         default: break;
         }
     }
 
     int next_ms() override
     {
-        if (reread_left_ <= 0)
-            return -1;
-        return std::max(static_cast<int>(static_cast<Sint32>(reread_at_ - SDL_GetTicks())), 0);
+        return saving_ < 0 ? -1 : std::max(static_cast<int>(LOOK_MS) - since(looked_at_), 0);
     }
 
 private:
@@ -131,11 +129,43 @@ private:
     int columns_ = 1;
     bool follow_ = true;
 
-    // The core writes a state a little later: look for it until it is there
-    // and does not change any more.
-    int reread_left_ = 0, reread_slot_ = 0;
-    bool written_ = false;
-    Uint32 reread_at_ = 0;
+    // The core writes a state a little later, in another thread. How that went
+    // is known when it is done, and the screen stays until then.
+    int saving_ = -1;               // the slot
+    int leaving_ = 0;               // how often Back was pressed since
+    Uint32 asked_at_ = 0, looked_at_ = 0, left_at_ = 0;
+
+    static int since(Uint32 time) { return static_cast<int>(SDL_GetTicks() - time); }
+
+    void leave()
+    {
+        if (saving_ < 0)
+            ui_pop(this);
+        else if (leaving_++ == 0)
+            left_at_ = SDL_GetTicks();
+    }
+
+    void look_after_save()
+    {
+        if (saving_ < 0 || since(looked_at_) < static_cast<int>(LOOK_MS))
+            return;
+        looked_at_ = SDL_GetTicks();
+        if (nds_state_saving(app_core()) && since(asked_at_) < static_cast<int>(LONGEST_MS)) {
+            if (leaving_ > 0 && since(left_at_) >= static_cast<int>(LEAVE_MS))
+                ui_pop(this); // the card hangs
+            return;
+        }
+        const int slot = saving_;
+        saving_ = -1;
+        const bool written = read_slot(slot);
+        if (!written)
+            fprintf(stderr, "seedlessds: the state is not written\n");
+        ui_message(trf(written ? STR_state_saved_to : STR_state_could_not_save_to, label(slot)));
+        if (written && leaving_ > 1)
+            ui_close_all();     // the second one was for the menu
+        else if (leaving_ > 0)
+            ui_pop(this);       // the message stays over the menu
+    }
 
     static void forget(Slot &slot)
     {
@@ -154,7 +184,7 @@ private:
             && S_ISREG(info.st_mode);
         if (there == slot.there
             && (!there || (info.st_mtim.tv_sec == slot.time && info.st_mtim.tv_nsec == slot.nanoseconds
-                           && info.st_size == slot.size)))
+                           && info.st_size == slot.size && info.st_ino == slot.file)))
             return false;
         forget(slot);
         if (there) {
@@ -162,6 +192,7 @@ private:
             slot.time = info.st_mtim.tv_sec;
             slot.nanoseconds = info.st_mtim.tv_nsec;
             slot.size = info.st_size;
+            slot.file = info.st_ino;
         }
         return true;
     }
@@ -170,18 +201,6 @@ private:
     {
         for (int i = 0; i < STATE_SLOTS; i++)
             read_slot(i);
-    }
-
-    void reread()
-    {
-        const bool changed = read_slot(reread_slot_);
-        if (written_ && !changed) {
-            reread_left_ = 0;
-            return;
-        }
-        written_ = written_ || changed;
-        reread_left_--;
-        reread_at_ = SDL_GetTicks() + REREAD_MS;
     }
 
     // SeedlessCore.snapshotFile(): the picture of the upper screen in a state.
@@ -241,6 +260,8 @@ private:
 
     void use(int number)
     {
+        if (saving_ >= 0)
+            return; // one after the other: the core remembers only one slot
         const Slot &slot = slots_[static_cast<size_t>(number)];
         if (load_) {
             if (!slot.there)
@@ -255,15 +276,15 @@ private:
             ui_message(trf(STR_state_could_not_save_to, label(number)));
             return;
         }
-        ui_message(trf(STR_state_saved_to, label(number)));
-        reread_slot_ = number;
-        reread_left_ = REREADS;
-        reread_at_ = SDL_GetTicks() + REREAD_MS;
-        written_ = false;
+        saving_ = number;
+        asked_at_ = looked_at_ = SDL_GetTicks();
+        ui_redraw();
     }
 
     void ask_delete(int number)
     {
+        if (saving_ >= 0)
+            return;
         cursor_.index = number;
         ui_confirm(trf(STR_common_delete_2, label(number)), tr(STR_state_this_permanently_deletes_the_savestate_in),
                    tr(STR_common_delete), true, [this, number] {

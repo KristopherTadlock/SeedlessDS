@@ -116,8 +116,15 @@ private:
     {
         if (settings_equal(first_, now_))
             return;
-        app_save_settings(per_game_, &now_);
+        say(app_save_settings(per_game_, &now_));
         first_ = now_;
+    }
+
+    // What could not be written counts until the program ends.
+    static void say(int result)
+    {
+        if (result != 0)
+            ui_message(trf(STR_state_could_not_save_to, app_prefs_folder()));
     }
 
     void back()
@@ -164,7 +171,7 @@ private:
         ui_confirm(tr(STR_settings_reset_to_global_settings), tr(STR_settings_this_discards_this_game_s_own_settings_and),
                    tr(STR_common_reset), true, [this] {
                        now_ = first_; // what was changed here goes too
-                       app_clear_per_game();
+                       say(app_clear_per_game());
                        ui_pop(this);
                    });
     }

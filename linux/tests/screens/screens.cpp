@@ -50,22 +50,39 @@ void test_save()
     CHECK_EQUAL(core.pictures.size(), 2u);
 
     // an empty slot; the core writes later
+    const std::string slot = trf(STR_state_slot, 8);
     press(KEY_UP);
+    core.saving = true;
     press(KEY_A);
     CHECK(called("state save 7"));
-    CHECK(on_screen(trf(STR_state_saved_to, trf(STR_state_slot, 8))));
-    run_for(500);
+    run_for(300);
+    CHECK(!on_screen(trf(STR_state_saved_to, slot))); // not before it is
+    press(KEY_A);
+    press(KEY_Y);
+    CHECK(!called("state save 7")); // one after the other
     make_state(7, 3072, 1709208000 + 60);
-    run_for(1000);
+    core.saving = false;
+    run_for(300);
+    CHECK(on_screen(trf(STR_state_saved_to, slot)));
     CHECK(has(trf(STR_state_kb_2, tr_is_chinese() ? "2024/02/29 13:01" : "29/02/2024 13:01", 3)));
     CHECK_EQUAL(core.pictures.size(), 3u);
     // the same slot again: the picture is a new one too
     press(KEY_A);
+    CHECK(called("state save 7"));
     make_state(7, 3072, 1709208000 + 120);
-    run_for(1000);
+    run_for(300);
     CHECK_EQUAL(core.pictures.size(), 4u);
-    run_for(600);
-    CHECK(ui_next_ms() != 0); // it does not go on looking
+    CHECK(ui_next_ms() > 1000); // it does not go on looking
+
+    // a full card: nothing new is there when the core is done
+    core.saving = true;
+    press(KEY_A);
+    CHECK(called("state save 7"));
+    run_for(100);
+    core.saving = false;
+    run_for(300);
+    CHECK(on_screen(trf(STR_state_could_not_save_to, slot)) && !on_screen(trf(STR_state_saved_to, slot)));
+    CHECK_EQUAL(core.pictures.size(), 4u);
 
     // delete, which only a slot with a state has
     press(KEY_Y);
@@ -82,6 +99,50 @@ void test_save()
     CHECK(!on_screen(tr(STR_state_this_permanently_deletes_the_savestate_in)));
     press(KEY_B);
     CHECK(!ui_is_open());
+}
+
+// Back while the core still writes: the menu says how it went.
+void test_save_and_leave()
+{
+    for (bool good : { false, true })
+        for (int back : { 1, 2 }) {
+            test_start();
+            core.saving = false;
+            std::filesystem::remove_all(place + "/savestates");
+            ui_open();
+            ui_push(make_state_screen(false));
+            frame();
+            core.saving = true;
+            press(KEY_A);
+            press_times(KEY_B, back);
+            run_for(300);
+            CHECK(on_screen(tr(STR_state_pick_a_slot)));
+            if (good)
+                make_state(0, 1000, 1709208000);
+            core.saving = false;
+            run_for(300);
+            CHECK(!on_screen(tr(STR_state_pick_a_slot)));
+            if (good && back == 2) {
+                CHECK(!ui_is_open()); // the second was for the menu
+                continue;
+            }
+            CHECK(ui_is_open() && on_screen(tr(STR_menu_paused)));
+            CHECK(on_screen(trf(good ? STR_state_saved_to : STR_state_could_not_save_to, trf(STR_state_slot, 1))));
+        }
+    if (tr_is_chinese())
+        return;
+    // a card that hangs does not keep the player
+    test_start();
+    core.saving = true;
+    show(make_state_screen(false));
+    press(KEY_A);
+    press(KEY_B);
+    run_for(2500);
+    CHECK(ui_is_open());
+    run_for(1000);
+    CHECK(!ui_is_open());
+    core.saving = false;
+    make_state(0, 5000, 1709208000);
 }
 
 void test_load()
@@ -108,6 +169,7 @@ void test_state_touch()
     show(make_state_screen(false));
     tap_text(trf(STR_state_slot, 3));
     CHECK(called("state save 2"));
+    run_for(200);
     const Drawn *first = find_text(trf(STR_state_slot, 1));
     tap(480 - 40, first->y + first->h); // the bin
     CHECK(on_screen(trf(STR_common_delete_2, trf(STR_state_slot, 1))));
@@ -200,6 +262,20 @@ void test_key_map()
     tap_text(tr(STR_common_clear)); // of the last row that is visible
     press(KEY_B);
     CHECK(!ui_is_open());
+
+    // a folder that takes nothing: the list shows what the game has
+    prefs_place = place + "/keymap.xml/none";
+    fake.calls.clear();
+    show(make_key_map_screen());
+    fake.calls.clear();
+    CHECK(on_screen("BUTTON_A"));
+    press(KEY_A);
+    press(104);
+    CHECK(has(trf(STR_state_could_not_save_to, prefs_place)));
+    CHECK(on_screen("BUTTON_A") && !on_screen("BUTTON_L2"));
+    CHECK(!called("keymap"));
+    ui_close_all();
+    prefs_place.clear();
 }
 
 void test_capture_ends()
@@ -331,6 +407,7 @@ void test_screens()
 {
     test_dates();
     test_save();
+    test_save_and_leave();
     test_load();
     test_state_touch();
     test_key_map();

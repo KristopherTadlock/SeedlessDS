@@ -1,6 +1,5 @@
 // Which key of the pad is which key of the DS: KeyMapperScreen of the app.
 #include <algorithm>
-#include <cstdio>
 
 #include "app_api.h"
 #include "model/keymap.h"
@@ -133,9 +132,12 @@ private:
 
     void save()
     {
-        if (!map_.save())
-            fprintf(stderr, "seedlessds: cannot write the key map\n");
-        app_keymap_changed();
+        if (map_.save()) {
+            app_keymap_changed();
+        } else {
+            ui_message(trf(STR_state_could_not_save_to, app_prefs_folder()));
+            map_.load(app_prefs_folder()); // what counts in the game
+        }
         build();
         ui_redraw();
     }

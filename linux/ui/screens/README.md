@@ -35,6 +35,8 @@ The cheat database can have thousands of cheats for a game. `LongList` asks for 
 | Install a BIOS, export the data | there | not there; the files are only checked | copy them with the file manager |
 | Year of the DS clock | a calendar | 1970 to 2099 | — |
 
+A state is written by a thread of the core. `states.cpp` asks `nds_state_saving()` until it is done, and then looks for the new file; until then it takes no other save.
+
 As in the app: a state is written over and loaded without a question. Slot 10 is called "Quick", though the quick save key uses the ninth. Names in the database are read as UTF-8 only. The core writes the cheats' files in place, not to a temporary file.
 
 ## Tests

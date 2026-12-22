@@ -34,6 +34,7 @@ struct Fake {
     // touch controls
     bool controls = true;
     bool controls_layer = false;
+    int save_result = 0;                // of the settings
 
     std::vector<std::string> calls;     // "reset", "lid 1", "shortcut 4 0", "save 0" and so on
 };

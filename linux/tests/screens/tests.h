@@ -32,10 +32,12 @@ struct FakeCore {
     int add_result = 0;
     std::vector<std::string> pictures;  // the states that were looked into
     int picture_result = 0;
+    bool saving = false;        // a state is being written
 };
 extern FakeCore core;
 
 extern std::string place;       // a folder for the files of this run
+extern std::string prefs_place; // the one for the settings, when it is another
 extern std::string licenses;    // the app's
 std::string file_text(const std::string &path);
 void make_file(const std::string &path, const std::string &text);
