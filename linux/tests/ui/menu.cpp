@@ -88,7 +88,7 @@ static void test_rows()
             CHECK_EQUAL(on_screen(" 103/240"), variant == 1);
             for (size_t i = 0; i < want.size(); i++) {
                 // the selected row is there, with its whole name
-                const Drawn *text = find_text(want[i], true);
+                const Drawn *text = find_text(want[i]);
                 if (text == nullptr || text->cut) {
                     check_failures++;
                     std::cerr << "FAILED: \"" << want[i] << "\" is not on " << size.width << "x" << size.height << "/"
@@ -140,7 +140,7 @@ static void test_actions()
             open_menu();
             select_row(action.row);
             if (by_touch)
-                tap_text(tr(action.row), true); // "Resume" is below, too
+                tap_text(tr(action.row));
             else
                 press(KEY_A);
             if (*action.call != 0)
@@ -286,7 +286,7 @@ static void test_touch()
 {
     test_start(480, 320);
     open_menu();
-    const float before = find_text(tr(STR_menu_resume), true)->y;
+    const float before = find_text(tr(STR_menu_resume))->y;
     finger(SDL_FINGERDOWN, 200, 250);
     frame();
     finger(SDL_FINGERDOWN, 60, 100, 2); // a second finger is none of its business

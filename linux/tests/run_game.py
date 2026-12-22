@@ -533,7 +533,8 @@ def test_menu():
         keys(*["Right"] * 20)
         if steps_back:
             keys(*["Left"] * steps_back)
-        keys(*then)
+        if then:
+            keys(*then)
         time.sleep(0.4)
 
     choose(3, "Return")

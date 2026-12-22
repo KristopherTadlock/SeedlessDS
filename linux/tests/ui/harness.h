@@ -57,12 +57,12 @@ void press_times(int code, int times);
 void run_for(int ms);           // what the main loop does while a screen is open
 
 // The whole text. Of several the last one drawn is taken: that of a dialog.
-const Drawn *find_text(const std::string &text, bool first = false);
+const Drawn *find_text(const std::string &text);
 bool on_screen(const std::string &text);
 std::string screen_texts();     // for a message
 void finger(Uint32 type, float x, float y, SDL_FingerID id = 1);
 void tap(float x, float y);
-void tap_text(const std::string &text, bool first = false);
+void tap_text(const std::string &text);
 
 bool called(const std::string &call);   // and forgets it
 // The number of calls that were not asked for with called().

@@ -248,12 +248,8 @@ void run_for(int ms)
     }
 }
 
-const Drawn *find_text(const std::string &text, bool first)
+const Drawn *find_text(const std::string &text)
 {
-    if (first)
-        for (const Drawn &d : drawn)
-            if (d.text == text)
-                return &d;
     auto found = std::find_if(drawn.rbegin(), drawn.rend(), [&](const Drawn &d) { return d.text == text; });
     return found == drawn.rend() ? nullptr : &*found;
 }
@@ -295,9 +291,9 @@ void tap(float x, float y)
     frame(); // what the tap opened or changed
 }
 
-void tap_text(const std::string &text, bool first)
+void tap_text(const std::string &text)
 {
-    const Drawn *found = find_text(text, first);
+    const Drawn *found = find_text(text);
     if (found == nullptr) {
         check_failures++;
         std::cerr << "FAILED: \"" << text << "\" is not there to tap: " << screen_texts() << "\n";
