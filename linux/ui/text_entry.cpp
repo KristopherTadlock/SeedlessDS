@@ -98,7 +98,7 @@ public:
 
     bool is_dialog() const override { return true; }
 
-    void draw(float width, float height) override
+    void draw(float width, float) override
     {
         // The plane's keyboard is at the bottom, or on the other screen.
         const float w = std::min(dp(360), width - dp(24)), x = (width - w) / 2, y = dp(16);

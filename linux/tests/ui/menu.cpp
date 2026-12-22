@@ -2,6 +2,7 @@
 // touches. It runs once in each language.
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 
 #include "harness.h"
 
@@ -196,6 +197,32 @@ static void test_actions()
     frame();
     press(KEY_A);
     CHECK(called("help"));
+}
+
+static void test_icon()
+{
+    // the letter is there instead of an icon
+    test_start();
+    open_menu();
+    CHECK(!on_screen("S"));
+    test_start();
+    fake.icon = false;
+    open_menu();
+    CHECK(on_screen("S"));
+    // a game without one, an archive, and a file that is gone: nobody asks
+    test_start();
+    std::ofstream(fake.rom, std::ios::binary) << std::string(1000, '\0');
+    fake.game = "\xe3\x83\x9d\xe3\x82\xb1";
+    ui_open();
+    frame();
+    CHECK(!called("icon") && on_screen("\xe3\x83\x9d"));
+    for (const char *name : { "game.zip", "gone.nds" }) {
+        test_start();
+        fake.rom = name;
+        ui_open();
+        frame();
+        CHECK(!called("icon"));
+    }
 }
 
 static void test_confirm()
@@ -658,7 +685,7 @@ int main()
         std::cerr << SDL_GetError() << "\n";
         return 1;
     }
-    for (auto test : { test_texts, test_rows, test_actions, test_confirm, test_held_keys, test_touch, test_context,
+    for (auto test : { test_texts, test_rows, test_actions, test_icon, test_confirm, test_held_keys, test_touch, test_context,
                        test_text_entry, test_row_list, test_choice })
         test();
     test_stop();

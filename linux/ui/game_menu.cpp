@@ -1,5 +1,6 @@
 // The menu over the paused game: GameMenu of the app's EmulatorScreen.kt.
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 
 #include "app_api.h"
@@ -20,11 +21,22 @@ struct Option {
     std::string more = "";
 };
 
-bool is_archive(const std::string &path)
+// Not for an archive, where it takes as long as unpacking the game, and not for
+// a homebrew game without an icon, whose header would be shown as one.
+bool has_icon(const char *path)
 {
-    std::string end = path.substr(path.rfind('.') + 1);
+    std::string end = path;
+    end = end.substr(end.rfind('.') + 1);
     std::transform(end.begin(), end.end(), end.begin(), [](char c) { return static_cast<char>(c | 0x20); });
-    return end != "nds" && end != "dsi" && end != "srl";
+    if (end != "nds" && end != "dsi" && end != "srl")
+        return false;
+    unsigned char place[4] = {};
+    std::FILE *file = std::fopen(path, "rb");
+    if (file == nullptr)
+        return false;
+    bool good = std::fseek(file, 0x68, SEEK_SET) == 0 && std::fread(place, 1, 4, file) == 4;
+    std::fclose(file);
+    return good && (place[0] | place[1] | place[2] | place[3]) != 0;
 }
 
 class GameMenu : public Screen {
@@ -122,8 +134,7 @@ private:
     {
         uint32_t palette[16];
         uint8_t dots[32 * 32], names[256];
-        // from an archive it takes as long as unpacking the game
-        if (is_archive(app_rom()) || !nds_rom_icon(app_rom(), palette, dots, names))
+        if (!has_icon(app_rom()) || !nds_rom_icon(app_rom(), palette, dots, names))
             return;
         std::vector<uint8_t> pixels(32 * 32 * 4);
         bool seen = false;

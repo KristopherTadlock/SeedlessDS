@@ -23,7 +23,7 @@ struct Fake {
     settings_t settings, global;
     bool per_game = false, playing = true, touch = false, lid = false;
     int width = 640, height = 480, turn = 0;
-    std::string rom = "/games/Smoke (Test).nds";
+    std::string rom;                    // a small file, made by test_start()
     std::string game = "Smoke (Test)";
     bool icon = true;                   // the ROM has one
     // RetroAchievements

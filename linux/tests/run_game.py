@@ -155,6 +155,9 @@ class Game:
         later, so it must not be there yet."""
         if not check(self.shared() is not None, f"{self.name}: the game's memory is found"):
             return 0
+        # The number is that of the frame: not the one a game before this saved.
+        old = saved_number(path) or 0
+        self.wait_for(lambda: self.shared()["frames9"] > old + 5, 30)
         subprocess.run(["xdotool", "keydown", "q"], check=True)
         good = self.wait_for(lambda: self.shared()["saved"] != 0, 3)
         early = saved_number(path)

@@ -55,7 +55,7 @@ Rules:
 | Back, Escape and Guide | Back opens the menu, a bound key too | they open it only while they have no DS key or function | the key map goes first |
 | Guide in the menu | — | closes the menu | the key that opened it |
 | Left stick in menus | a step for each axis | a step for the axis that is further out | a stick that is not held straight moved in two directions |
-| Pictures in the menu | the cover of the game list | the game's own icon, or its first letter for an archive or a game without one | there is no game list |
+| Pictures in the menu | the cover of the game list | the game's own icon, or the first letter of its name for an archive or a game without one | there is no game list |
 | Icons | Material Symbols | shapes drawn after them | no other font is needed |
 | Animations, a list that keeps moving after a drag | there | not there | nothing is drawn while nothing happens |
 | Dialogs | the first button is not marked before a key is pressed | "Cancel" is selected | a pad has no pointer |

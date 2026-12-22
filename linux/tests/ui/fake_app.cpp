@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <fstream>
 
 #include <unistd.h>
 
@@ -209,6 +210,8 @@ void test_start(int width, int height)
     fake.settings = fake.global;
     fake.width = width;
     fake.height = height;
+    fake.rom = "Smoke (Test).nds";
+    std::ofstream(fake.rom, std::ios::binary) << std::string(0x68, ' ') << "icon" << std::string(1000, ' ');
     drawn.clear();
     ui_hooks.no_renderer = true;
     ui_hooks.text = note_text;
