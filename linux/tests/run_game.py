@@ -157,7 +157,8 @@ class Game:
             return 0
         # The number is that of the frame: not the one a game before this saved.
         old = saved_number(path) or 0
-        self.wait_for(lambda: self.shared()["frames9"] > old + 5, 30)
+        if old != 0xffffffff:  # a place that no game has written
+            self.wait_for(lambda: self.shared()["frames9"] > old + 5, 30)
         subprocess.run(["xdotool", "keydown", "q"], check=True)
         good = self.wait_for(lambda: self.shared()["saved"] != 0, 3)
         early = saved_number(path)
