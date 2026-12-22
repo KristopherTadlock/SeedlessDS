@@ -38,7 +38,7 @@ extern FakeCore core;
 extern std::string place;       // a folder for the files of this run
 extern std::string licenses;    // the app's
 std::string file_text(const std::string &path);
-void write_file(const std::string &path, const std::string &text);
+void make_file(const std::string &path, const std::string &text);
 
 // Opens a screen as the only one, and draws it.
 void show(ScreenPtr screen);

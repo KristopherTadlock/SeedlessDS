@@ -17,7 +17,7 @@ std::string state_file(int slot)
 
 void make_state(int slot, size_t size, time_t time)
 {
-    write_file(state_file(slot), std::string(size, 'x'));
+    make_file(state_file(slot), std::string(size, 'x'));
     const utimbuf times = { time, time };
     utime(state_file(slot).c_str(), &times);
 }
@@ -241,8 +241,8 @@ void test_mapping_info()
 void test_system_tools()
 {
     test_start();
-    write_file(place + "/system/nds_bios_arm7.bin", std::string(16384, 'x'));
-    write_file(place + "/system/nds_bios_arm9.bin", std::string(4097, 'x'));
+    make_file(place + "/system/nds_bios_arm7.bin", std::string(16384, 'x'));
+    make_file(place + "/system/nds_bios_arm9.bin", std::string(4097, 'x'));
     show(make_system_tools_screen());
     const std::set<std::string> texts = all_texts();
     for (const char *name : { "nds_bios_arm7.bin", "nds_bios_arm9.bin", "nds_firmware.bin" })

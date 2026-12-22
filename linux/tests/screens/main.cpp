@@ -15,7 +15,7 @@ std::string file_text(const std::string &path)
     return all.str();
 }
 
-void write_file(const std::string &path, const std::string &text)
+void make_file(const std::string &path, const std::string &text)
 {
     std::filesystem::create_directories(std::filesystem::path(path).parent_path());
     std::ofstream(path, std::ios::binary) << text;
