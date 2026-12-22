@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <memory>
 
+#include "app_api.h"
 #include "draw.h"
 #include "main_thread.h"
 #include "parts.h"
