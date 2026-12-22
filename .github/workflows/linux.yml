@@ -19,18 +19,21 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      # The core with its Lua, as the package fetches it; not the Android app's
-      # rcheevos.
-      - name: Fetch the core
+      # All submodules, as the package's tarball has them. rcheevos is not built
+      # yet: it is for linux/ra.
+      - name: Fetch the submodules
         run: |
-          git submodule update --init --recursive --depth 1 core
-          git submodule status --recursive core
+          git submodule update --init --recursive --depth 1
+          git submodule status --recursive
       - name: Install the compiler and libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gcc-14 g++-14 ninja-build cmake pkgconf \
             libsdl2-dev zlib1g-dev libgles-dev libegl-dev libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri \
-            gcc-arm-none-eabi xvfb xdotool imagemagick gdb
+            libcurl4-openssl-dev fonts-noto-cjk gcc-arm-none-eabi xvfb xdotool imagemagick gdb
+          # where Thimsy has it
+          sudo mkdir -p /usr/share/fonts/thimsy
+          sudo ln -s /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc /usr/share/fonts/thimsy/
           gcc-14 --version
           pkgconf --modversion sdl2
 
@@ -58,7 +61,7 @@ jobs:
           sudo unshare -n -- sudo -u "$(id -un)" cmake --build build > build.log 2>&1 ||
             { grep -E 'error|FAILED' build.log; tail -60 build.log; exit 1; }
           echo "Warnings in linux/:"
-          grep -E '/linux/(src|tests)/.*warning' build.log || echo none
+          grep -E '/linux/(src|ui|play|ra|tests)/.*warning' build.log || echo none
       - name: Install
         run: |
           DESTDIR="$PWD/target" cmake --install build
@@ -69,11 +72,7 @@ jobs:
           # every file, and nothing else
           (cd target && find . -type f | sort) > installed.txt
           {
-            echo ./usr/bin/seedlessds
-            for file in game_database.xml prefs-version config/LC_default.dat \
-                system/nds_bios_arm7_replacement.bin system/nds_bios_arm9_replacement.bin; do
-              echo "./usr/share/seedlessds/$file"
-            done
+            cat linux/tests/installed.d/*.txt
             (cd app/src/main/assets && find shaders -type f | sed 's|^|./usr/share/seedlessds/|')
           } | sort > expected.txt
           diff expected.txt installed.txt
@@ -103,6 +102,19 @@ jobs:
       - name: Run the program
         if: ${{ !cancelled() }}
         run: python3 linux/tests/run_game.py /usr/bin/seedlessds rom/smoke.nds build/tests/swap_block.so out
+      # Tests of the parts that need more than ctest, such as the installed
+      # program or a server: a part adds linux/tests/PART/ci.sh and nothing here.
+      - name: Run the parts' own tests
+        if: ${{ !cancelled() }}
+        run: |
+          failed=
+          for part in screens play ra; do
+            if [ -f "linux/tests/$part/ci.sh" ]; then
+              echo "== $part"
+              bash "linux/tests/$part/ci.sh" /usr/bin/seedlessds rom/smoke.nds build out || failed="$failed $part"
+            fi
+          done
+          if [ -n "$failed" ]; then echo "FAILED:$failed"; exit 1; fi
       - name: Keep the pictures and logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
