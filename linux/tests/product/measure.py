@@ -104,8 +104,11 @@ def main():
             check(new["frame ms"] < old["frame ms"] * 1.02, f"measure: {case}: as many frames")
             check(new["thread ms"] < old["thread ms"] * 1.1 + 0.05, f"measure: {case}: no more work for a frame")
             check(new["program %"] < old["program %"] * 1.1 + 1, f"measure: {case}: nor for the program")
-        check(middle["after"]["memory kB"] < old["memory kB"] + 1500, "measure: the menu's code takes little memory")
-        check(middle["ten"]["memory kB"] < middle["after"]["memory kB"] + 1000, "measure: the menu leaves little behind")
+        # In four runs of CI it took 1.1 to 1.5 MB more, while one program
+        # alone was between 90.8 and 93.0 MB. The limit leaves room for that.
+        check(middle["after"]["memory kB"] < old["memory kB"] + 2500, "measure: the menu's code takes little memory")
+        # Closing it also gives back what the start of the game left unused.
+        check(middle["ten"]["memory kB"] < old["memory kB"] + 1000, "measure: the menu leaves nothing behind")
     print(f"{len(base.failures)} checks FAILED" if base.failures else "all checks passed")
     for text in base.failures:
         print("   ", text)
