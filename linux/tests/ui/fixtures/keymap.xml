@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <int name="_KeyMapId" value="1" />
+    <int name="p1_k_0" value="-1" />
+    <int name="_KeyMapVer" value="2" />
+    <int name="k_4" value="97" />
+    <string name="p1_device">Xbox &quot;One&quot; pad</string>
+    <int name="s_2" value="104" />
+    <int name="p1_s_1" value="105" />
+    <int name="p1_k_4" value="97" />
+    <int name="p1_k_5" value="96" />
+</map>

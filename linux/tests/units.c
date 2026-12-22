@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include "seedless.h"
+#include "ui.h"
 
 static int failures;
 static char root[1024];
@@ -42,6 +43,22 @@ static void check_number(int line, const char *what, long long have, long long w
 void ui_open(void)
 {
     menus++;
+}
+
+/* what a screen gets while it has the pads and keyboards */
+static int ui_codes[32], ui_count;
+static float ui_x, ui_y;
+
+void ui_key(int code, int pressed)
+{
+    if (ui_count < 32)
+        ui_codes[ui_count++] = pressed ? code : -code;
+}
+
+void ui_stick(float x, float y)
+{
+    ui_x = x;
+    ui_y = y;
 }
 
 /* the path of `name` in the test's folder, one of a few that stay valid */
@@ -97,7 +114,8 @@ static void test_prefs(void)
         "    <string name=\"pad\">&#55356;&#57262; pad</string>\n"
         "    <string name=\"empty\"></string>\n"
         "    <string name=\"none\" />\n"
-        "    <set name=\"set\">\n        <string>int</string>\n    </set>\n"
+        "    <set name=\"set\">\n        <string>int</string>\n        <string>a &amp; b</string>\n"
+        "        <string></string>\n    </set>\n    <set name=\"no set\" />\n"
         "    <string name=\"a &gt; b\">x>y</string>\n"
         "    <int name=\"int\" value=\"13\" />\n"
         "</map>\n");
@@ -118,6 +136,22 @@ static void test_prefs(void)
     CHECK_NUMBER(prefs_boolean(&prefs, "int", 1), 1);
     CHECK_TEXT(prefs_string(&prefs, "int", "x"), "x");
     CHECK_NUMBER(prefs_int(&prefs, "missing", 7), 7);
+    CHECK_TEXT(prefs_string(&prefs, "set", "x"), "x");
+    int sets = 0;
+    for (size_t i = 0; i < prefs.count; i++) {
+        const pref_t *item = &prefs.items[i];
+        if (item->type != PREF_SET)
+            continue;
+        sets++;
+        if (strcmp(item->name, "set") == 0) {
+            CHECK_NUMBER(item->count, 3);
+            CHECK(memcmp(item->value, "int\0a & b\0", 11) == 0);
+        } else {
+            CHECK_TEXT(item->name, "no set");
+            CHECK_NUMBER(item->count, 0);
+        }
+    }
+    CHECK_NUMBER(sets, 2);
     prefs_free(&prefs);
 
     CHECK(prefs_load(&prefs, at("missing.xml")) != 0);
@@ -437,15 +471,25 @@ static void test_pads(void)
     SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 0);
     CHECK_NUMBER(keys_now(), 0);
 
-    /* _AnalogTriggers on: L and R */
+    /* _AnalogTriggers on: what they are bound to, else L and R */
     SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERLEFT, 32767);
-    CHECK_NUMBER(keys_now(), 1 << 8);
+    CHECK_NUMBER(keys_now(), 0);
+    CHECK_NUMBER(specials[SPECIAL_FAST_FORWARD * 2 + 1], 1);
     SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERLEFT, -20000);
     SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 10000);
     CHECK_NUMBER(keys_now(), 1 << 9);
+    CHECK_NUMBER(specials[SPECIAL_FAST_FORWARD * 2], 1);
+    map.ds[4] = 105;
+    CHECK_NUMBER(keys_now(), 1 << 4);
+    map.ds[4] = 96;
+    map.special[SPECIAL_FAST_FORWARD] = -1;
     rest(pad);
     CHECK_NUMBER(keys_now(), 0);
-    CHECK_NUMBER(specials[SPECIAL_FAST_FORWARD * 2 + 1], 0);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERLEFT, 32767);
+    CHECK_NUMBER(keys_now(), 1 << 8);
+    map.special[SPECIAL_FAST_FORWARD] = 104;
+    rest(pad);
+    CHECK_NUMBER(keys_now(), 0);
 
     /* two pads press together */
     int second_device = attach_pad();
@@ -457,10 +501,17 @@ static void test_pads(void)
     CHECK_NUMBER(keys_now(), 1 << 4 | 1 << 5);
 
     /* rapid fire for the keys that are held, and off again */
-    input_rapid_fire(&input);
+    input_rapid_fire(&input, 0);
     input_state(&input, &state);
     CHECK_NUMBER(state.keys_mask, 1 << 4 | 1 << 5);
-    input_rapid_fire(&input);
+    input_rapid_fire(&input, 0);
+    input_state(&input, &state);
+    CHECK_NUMBER(state.keys_mask, 0);
+    /* with a key of the touch controls; Start does not fire */
+    input_rapid_fire(&input, 1 << 7 | 1 << 10);
+    input_state(&input, &state);
+    CHECK_NUMBER(state.keys_mask, 1 << 4 | 1 << 5 | 1 << 7);
+    input_rapid_fire(&input, 1 << 7);
     input_state(&input, &state);
     CHECK_NUMBER(state.keys_mask, 0);
 
@@ -584,6 +635,159 @@ static void test_keys_and_touch(void)
     finger(SDL_FINGERUP, 1, 100, 360);
     input_state(&input, &state);
     CHECK_NUMBER(state.touch_down, 0);
+    input_close(&input);
+}
+
+static uint32_t held_keys(void)
+{
+    nds_input_t state;
+    input_state(&input, &state);
+    return state.keys | (uint32_t)state.touch_down << 31;
+}
+
+/* A screen opens with keys held and closes with others held. */
+static void test_capture(void)
+{
+    keymap_t map;
+    prefs_t none = { 0 };
+
+    keymap_read(&map, &none);
+    map.special[SPECIAL_MICROPHONE_NOISE] = 29;  /* the key A */
+    map.special[SPECIAL_QUICK_SAVE] = 132;       /* F2 */
+    memset(specials, 0, sizeof specials);
+    int device = attach_pad();
+    SDL_Joystick *pad = SDL_JoystickOpen(device);
+    rest(pad);
+    input_init(&input, &map, 1, on_special, specials);
+    input_open_pads(&input);
+    keys_now();
+
+    key(SDL_SCANCODE_UP, 1, 0);
+    key(SDL_SCANCODE_A, 1, 0);
+    key(SDL_SCANCODE_F2, 1, 0);
+    finger(SDL_FINGERDOWN, 1, 480, 360);
+    SDL_JoystickSetVirtualButton(pad, SDL_CONTROLLER_BUTTON_A, 1);
+    CHECK_NUMBER(keys_now(), 1 << 0 | 1 << 4);
+    CHECK_NUMBER(held_keys(), 1u << 31 | 1 << 0 | 1 << 4);
+    CHECK_NUMBER(specials[SPECIAL_MICROPHONE_NOISE * 2 + 1], 1);
+
+    ui_count = 0;
+    input_capture(&input, 1);
+    CHECK_NUMBER(held_keys(), 0);
+    CHECK_NUMBER(specials[SPECIAL_MICROPHONE_NOISE * 2], 1);    /* it does not go on in the menu */
+    CHECK_NUMBER(ui_count, 0);
+
+    /* everything goes to the screen, by position, the triggers too */
+    key(SDL_SCANCODE_UP, 0, 0);
+    key(SDL_SCANCODE_A, 0, 0);
+    key(SDL_SCANCODE_F2, 0, 0);
+    key(SDL_SCANCODE_ESCAPE, 1, 0);
+    key(SDL_SCANCODE_ESCAPE, 1, 1);
+    SDL_JoystickSetVirtualButton(pad, SDL_CONTROLLER_BUTTON_A, 0);
+    keys_now();
+    SDL_JoystickSetVirtualButton(pad, SDL_CONTROLLER_BUTTON_X, 1);
+    keys_now();
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 32767);
+    keys_now();
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 32767);
+    keys_now();
+    static const int want[] = { -19, -29, -132, 111, -96, 99, 105 };
+    CHECK_NUMBER(ui_count, 7);
+    for (int i = 0; i < 7; i++)
+        CHECK_NUMBER(ui_codes[i], want[i]);
+    CHECK(ui_x == 0 && ui_y == 1);
+    CHECK_NUMBER(specials[SPECIAL_QUICK_SAVE * 2], 0);          /* pressed for the game, let go in the menu */
+    CHECK_NUMBER(specials[SPECIAL_MICROPHONE_NOISE * 2], 1);
+
+    /* It closes: what is held does nothing until it is pressed again. */
+    key(SDL_SCANCODE_DOWN, 1, 0);
+    menus = 0;
+    input_capture(&input, 0);
+    CHECK_NUMBER(keys_now(), 0);
+    key(SDL_SCANCODE_ESCAPE, 0, 0);
+    key(SDL_SCANCODE_DOWN, 0, 0);
+    CHECK_NUMBER(menus, 0);
+    rest(pad);
+    CHECK_NUMBER(keys_now(), 0);
+    SDL_JoystickSetVirtualButton(pad, SDL_CONTROLLER_BUTTON_X, 1);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 32767);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 32767);
+    key(SDL_SCANCODE_UP, 1, 0);
+    CHECK_NUMBER(keys_now(), 1 << 0 | 1 << 1 | 1 << 6 | 1 << 9);
+    rest(pad);
+    key(SDL_SCANCODE_UP, 0, 0);
+    CHECK_NUMBER(keys_now(), 0);
+
+    /* a finger that is down is the game's no more when it was for the Quick Menu */
+    finger(SDL_FINGERDOWN, 1, 480, 360);
+    CHECK_NUMBER(held_keys(), 1u << 31);
+    input_forget_touch(&input);
+    CHECK_NUMBER(held_keys(), 0);
+    finger(SDL_FINGERMOTION, 1, 490, 360);
+    CHECK_NUMBER(held_keys(), 0);
+    finger(SDL_FINGERUP, 1, 490, 360);
+
+    /* a stick that is held as a screen opens moves nothing there until it has rested */
+    int second_device = attach_pad();
+    SDL_Joystick *second = SDL_JoystickOpen(second_device);
+    rest(second);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 32767);
+    CHECK_NUMBER(keys_now(), 1 << 1);
+    input_capture(&input, 1);
+    ui_x = ui_y = 9;
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 32000);
+    keys_now();
+    CHECK(ui_x == 0 && ui_y == 0);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 0);
+    keys_now();
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 32767);
+    keys_now();
+    CHECK(ui_y == 1);
+    /* a second pad that lies there does not let go of it */
+    SDL_JoystickSetVirtualAxis(second, SDL_CONTROLLER_AXIS_LEFTX, 900);
+    keys_now();
+    CHECK(ui_x == 0 && ui_y == 1);
+    /* and takes over when the first one goes back, or away */
+    SDL_JoystickSetVirtualAxis(second, SDL_CONTROLLER_AXIS_LEFTX, -30000);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTY, 100);
+    keys_now();
+    CHECK(ui_x < -0.9f && ui_y == 0);
+    SDL_JoystickClose(second);
+    SDL_JoystickDetachVirtual(second_device);
+    keys_now();
+    CHECK(ui_x == 0 && ui_y > 0 && ui_y < 0.1f);
+    rest(pad);
+    keys_now();
+    input_capture(&input, 0);
+
+    /* a pad that goes while a screen is open lets go of its keys there */
+    input_capture(&input, 1);
+    SDL_JoystickSetVirtualButton(pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN, 1);
+    keys_now();
+    ui_count = 0;
+    SDL_JoystickClose(pad);
+    SDL_JoystickDetachVirtual(0);
+    keys_now();
+    CHECK_NUMBER(ui_count, 1);
+    CHECK_NUMBER(ui_codes[0], -20);
+    input_capture(&input, 0);
+    input_close(&input);
+
+    /* A key opens the menu only while it has nothing else to do. */
+    map.special[SPECIAL_SWAP_SCREENS] = 111;
+    map.ds[4] = 4;
+    input_init(&input, &map, 1, on_special, specials);
+    menus = 0;
+    key(SDL_SCANCODE_ESCAPE, 1, 0);
+    key(SDL_SCANCODE_ESCAPE, 0, 0);
+    CHECK_NUMBER(specials[SPECIAL_SWAP_SCREENS * 2], 1);
+    key(SDL_SCANCODE_AC_BACK, 1, 0);
+    CHECK_NUMBER(held_keys(), 1 << 4);
+    key(SDL_SCANCODE_AC_BACK, 0, 0);
+    CHECK_NUMBER(menus, 0);
+    map.special[SPECIAL_SWAP_SCREENS] = -1;
+    key(SDL_SCANCODE_ESCAPE, 1, 0);
+    CHECK_NUMBER(menus, 1);
     input_close(&input);
 }
 
@@ -850,6 +1054,7 @@ int main(int argc, char **argv)
     test_keymap();
     test_pads();
     test_keys_and_touch();
+    test_capture();
     test_saves();
     test_assets();
     SDL_Quit();

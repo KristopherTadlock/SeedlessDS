@@ -1,5 +1,7 @@
+#include <stdatomic.h>
 #include <stdio.h>
 
+#include "audio.h"
 #include "seedless.h"
 
 /* The core's sound and microphone on SDL. The core asks for them from its own
@@ -14,10 +16,47 @@ static unsigned microphone_rate;
 static nds_audio_fill_fn fill_samples;
 static void *fill_user;
 
+static atomic_uint output_rate;
+
+/* the sound of audio_add() */
+static _Atomic(const int16_t *) added;
+static atomic_size_t added_count;
+static atomic_uint added_number;        /* how many there were */
+static unsigned playing_number;         /* of the device's thread, as the next one */
+static size_t playing_at;
+
+static void mix_added(int16_t *samples, size_t frames)
+{
+    const int16_t *sound = atomic_load(&added);
+    const size_t count = atomic_load(&added_count);
+    const unsigned number = atomic_load(&added_number);
+    if (number != playing_number) {
+        playing_number = number;
+        playing_at = 0;
+    }
+    for (size_t i = 0; i < frames * 2 && playing_at < count; i++) {
+        const int sum = samples[i] + sound[playing_at];
+        samples[i] = (int16_t)(sum > INT16_MAX ? INT16_MAX : sum < INT16_MIN ? INT16_MIN : sum);
+        playing_at += i & 1;
+    }
+}
+
 static void SDLCALL fill(void *user, Uint8 *samples, int bytes)
 {
+    const size_t frames = (size_t)bytes / (2 * sizeof(int16_t));
     (void)user;
-    fill_samples(fill_user, samples, (size_t)bytes / (2 * sizeof(int16_t)));
+    fill_samples(fill_user, samples, frames);
+    if (atomic_load_explicit(&added, memory_order_relaxed) != NULL)
+        mix_added((int16_t *)samples, frames);
+}
+
+unsigned audio_rate(void) { return atomic_load(&output_rate); }
+
+void audio_add(const int16_t *samples, size_t count)
+{
+    atomic_store(&added_count, count);
+    atomic_store(&added, samples);
+    atomic_fetch_add(&added_number, 1);
 }
 
 static int audio_open(void *user, unsigned rate, unsigned channels, nds_audio_fill_fn fn, void *fn_user)
@@ -36,6 +75,7 @@ static int audio_open(void *user, unsigned rate, unsigned channels, nds_audio_fi
         fprintf(stderr, "seedlessds: cannot open the sound device: %s\n", SDL_GetError());
         return -1;
     }
+    atomic_store(&output_rate, rate);
     SDL_PauseAudioDevice(output, 0);
     return 0;
 }
@@ -45,6 +85,7 @@ static void audio_close(void *user)
     (void)user;
     if (output != 0)
         SDL_CloseAudioDevice(output);
+    atomic_store(&output_rate, 0);
     output = 0;
 }
 

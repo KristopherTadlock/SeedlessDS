@@ -141,20 +141,20 @@ On Windows, use `gradlew.bat` with the same arguments. APKs are written under `a
 
 ### Linux
 
-[linux](linux) is an SDL2 program for ARM64 Linux that runs one game full screen: `seedlessds GAME`. It reads the settings files of the Android app from `~/.config/seedlessds` and has no screens of its own yet. It needs GCC or Clang, CMake, SDL2, OpenGL ES 2 and zlib:
+[linux](linux) is an SDL2 program for ARM64 Linux that runs one game full screen: `seedlessds GAME`. It reads the settings files of the Android app from `~/.config/seedlessds` and has the app's game menu with the screens behind it: settings, save states, cheats, the key map, touch controls, RetroAchievements and help. It has no game library. It needs GCC or Clang, CMake, Python 3, SDL2, OpenGL ES 2, zlib and libcurl 7.85 or newer:
 
 ```sh
-git submodule update --init --recursive core
+git submodule update --init --recursive core linux/third_party/imgui app/src/main/cpp/rcheevos
 cmake -S linux -B build -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build
 sudo cmake --install build
 ```
 
-[linux/CMakeLists.txt](linux/CMakeLists.txt) describes the options for a build without network and for the tests.
+[linux/CMakeLists.txt](linux/CMakeLists.txt) describes the options for a build without network and for the tests, and [linux/ui/README.md](linux/ui/README.md) how the screens are built and where they differ from the app.
 
 ## Roadmap
 
-The reconstructed core is now built from source. Future work includes broader compatibility testing, performance improvements and continued refinement of the Android interface. The Linux program needs the app's library and menus; there is no released Linux application in this repository.
+The reconstructed core is now built from source. Future work includes broader compatibility testing, performance improvements and continued refinement of the Android interface. The Linux program has been tested on virtual displays only and needs the app's library; there is no released Linux application in this repository.
 
 ## Credits and distribution
 

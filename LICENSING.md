@@ -17,7 +17,7 @@ This declaration does not replace third-party notices or relicense their code or
 - The game database and adapted DS Wi-Fi/LAN controller derive from melonDS under GPL-3.0-or-later. The local multiplayer transport also includes ENet under MIT.
 - The six GPL-2.0-or-later shaders retain their notices. HQ2X and Scale2X retain the original sources and attribution for their adaptations.
 - FXAA 3.11 retains BSD-3-Clause terms. SMAA retains its upstream MIT terms and binary-notice exception. Quilez uses hunterk's public-domain Image Adjustment interpolation function; the Scanline shader retains Timothy Lottes' public-domain dedication.
-- Replacement BIOS files retain BSD-2-Clause terms. Manrope and Space Grotesk retain OFL-1.1 terms.
+- Replacement BIOS files retain BSD-2-Clause terms. Manrope and Space Grotesk retain OFL-1.1 terms. The Linux program is linked with Dear ImGui (`linux/third_party/imgui`), which retains MIT terms.
 - Android dependencies retain their individual licenses, including Apache-2.0 and the separate MPL-2.0 Public Suffix List terms.
 - The boxart filename index uses libretro's thumbnail service. Cover images are downloaded on demand and belong to their respective rights holders; no blanket image license is assigned here.
 

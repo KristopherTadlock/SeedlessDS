@@ -15,13 +15,9 @@
 #include "seedlessds/nds.h"
 #include "seedlessds/platform.h"
 
-/* --- main.c --- */
-
-/* The app's own screens (settings, save states, cheats) will start here. Both
- * are empty for now. ui_open() is called for the Back key and for the pad's
- * Guide button, ui_frame() before each frame of the game is drawn. */
-void ui_open(void);
-void ui_frame(void);
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* --- prefs.c: Android's settings files --- */
 
@@ -31,12 +27,14 @@ typedef enum {
     PREF_FLOAT,
     PREF_BOOLEAN,
     PREF_STRING,
+    PREF_SET,       /* `value` is `count` texts, each with its 0 */
 } pref_type_t;
 
 typedef struct {
     const char *name;
     const char *value;
     pref_type_t type;
+    size_t count;
 } pref_t;
 
 typedef struct {
@@ -58,59 +56,30 @@ const char *prefs_string(const prefs_t *prefs, const char *name, const char *fal
 /* Java's String.hashCode() of UTF-8 text. */
 int32_t java_hash(const char *text);
 
-/* The settings of DsSettings that mean something here. */
-typedef struct {
-    int frameskip_type;
-    int frameskip_value;
-    int frameskip_safe;
-    int fast_forward_speed;
-    int internal_resolution;
-    int hires_3d;
-    int dynamic_resolution;
-    int textures_16bit;
-    int disable_edge_marking;
-    int fix_main_screen;
-    int threaded_3d;
-    int blend;
-    int sound;
-    int audio_latency;
-    int volume;
-    int microphone;
-    int microphone_level;
-    uint16_t nickname[NDS_NICKNAME_UNITS];
-    size_t nickname_units;
-    int language;
-    int color;
-    int birthday_month;
-    int birthday_day;
-    int slot2;
-    int rtc_system_time;
-    int show_fps;
-    int autosave_mode;
-    int autofire_speed;
-    int cheats;
-    int lua;
-    int raw_sav;
-    int backup_in_states;
-    int ignore_gamecard_limit;
-    int auto_trim;
-    int preload_roms;
-    int custom_clock;
-    int64_t custom_clock_time;
-    char filter[128];
-    int swap_screens;
-    int single_screen;
-    int single_bottom;
-    int layout;
-    int layout2;
-    int integer_scale;
-    int dual_screen_preset;
-    int rumble;
-    int analog_triggers;
-    int save_location;
-    char save_folder[PATH_MAX];
-} settings_t;
+#define FILTER_BYTES 128
 
+/* All settings of DsSettings, also those that do nothing here: writing a file
+ * must not lose them. */
+#define filter_BYTES FILTER_BYTES
+#define save_folder_BYTES PATH_MAX
+typedef struct {
+#define INT(name, field, value) int field;
+#define BOOLEAN(name, field, value) int field;
+#define FLOAT(name, field, value) float field;
+#define LONG(name, field, value) int64_t field;
+#define STRING(name, field, value) char field[field##_BYTES];
+#define NICKNAME(name, field, value) uint16_t field[NDS_NICKNAME_UNITS]; size_t field##_units;
+#include "settings_keys.h"
+} settings_t;
+#undef filter_BYTES
+#undef save_folder_BYTES
+
+/* room for a nickname as UTF-8 */
+#define NICKNAME_BYTES (NDS_NICKNAME_UNITS * 3 + 1)
+
+void settings_nickname(const settings_t *settings, char out[NICKNAME_BYTES]);
+/* The first NDS_NICKNAME_UNITS UTF-16 units of the name. */
+void settings_set_nickname(settings_t *settings, const char *name);
 void settings_defaults(settings_t *settings);
 /* `settings` holds the values for the keys that the file does not have. */
 void settings_read(settings_t *settings, const prefs_t *prefs);
@@ -143,11 +112,23 @@ typedef struct {
     nudge_t top;
     nudge_t bottom;
     keymap_t keys;
+    int has_per_game;
+    char folder[PATH_MAX];  /* .../shared_prefs */
+    char global_file[48];   /* the names of the files in it, without .xml */
+    char game_file[48];
 } config_t;
 
 /* `folder` is .../shared_prefs, `game` the game's file name without its
  * extension. */
 void config_load(config_t *config, const char *folder, const char *game);
+/* again after a change of ctrl_layout.xml and keymap.xml */
+void config_load_layout(config_t *config);
+void config_load_keys(config_t *config);
+/* SettingsRepo.saveGlobal() and savePerGame(): the settings count from now on
+ * even when the file cannot be written, which returns -1 (ui/model). */
+int config_save(config_t *config, int per_game, const settings_t *settings);
+/* The game goes back to the global settings. */
+int config_clear_per_game(config_t *config);
 void keymap_read(keymap_t *map, const prefs_t *prefs);
 
 /* --- layout.c --- */
@@ -156,17 +137,35 @@ typedef struct {
     float x, y, w, h;
 } rect_t;
 
-/* In window pixels from the top left. A screen that is not shown is empty. */
+/* _DefaultLayout */
+enum {
+    LAYOUT_SIDE_BY_SIDE,
+    LAYOUT_LARGE,
+    LAYOUT_VERTICAL,
+    LAYOUT_INTEGER, /* drawn like LAYOUT_SIDE_BY_SIDE, as in the app */
+    LAYOUT_FULL,
+};
+
+/* In pixels from the top left of the picture. A screen that is not shown is
+ * empty. The picture is as large as the window, and then turned clockwise. */
 typedef struct {
     rect_t top;
     rect_t bottom;
+    int turn;               /* 0, 90, 180 or 270 */
+    float width, height;    /* of the picture before it is turned */
 } screens_t;
 
 void layout_screens(const settings_t *settings, const nudge_t *top, const nudge_t *bottom,
                     int width, int height, screens_t *screens);
+/* Whether the settings that layout_screens() uses are the same. */
+int layout_same(const settings_t *first, const settings_t *second);
+/* How far the picture is turned in a window of this size. */
+int layout_turn(const settings_t *settings, int width, int height);
+/* A point of the window to one of the picture, which is `width` wide. */
+void layout_from_window(int turn, float width, float height, float *x, float *y);
 /* two triangles for each screen, the top one first */
 void layout_vertices(const screens_t *screens, int width, int height, float vertices[24]);
-/* Returns 0 for a point outside the bottom screen. */
+/* A point of the window. Returns 0 outside the bottom screen. */
 int layout_touch(const screens_t *screens, float x, float y, int *touch_x, int *touch_y);
 
 /* --- input.c --- */
@@ -191,8 +190,10 @@ typedef struct {
     SDL_GameController *controller;
     SDL_JoystickID id;
     uint32_t elements;  /* bits of input_elements */
+    uint32_t ignored;   /* those that were held when a screen closed */
     int16_t stick_x, stick_y;
     int16_t trigger_left, trigger_right;
+    int axes_ignored;   /* bits of SDL's axes, until they rest */
 } pad_t;
 
 typedef struct {
@@ -201,7 +202,9 @@ typedef struct {
     special_fn special;
     void *user;
     pad_t pads[INPUT_PADS];
+    int captured;           /* a screen has the pads and keyboards */
     uint32_t keyboard;      /* DS keys held on keyboards */
+    uint8_t held[SDL_NUM_SCANCODES / 8]; /* keys that the game got */
     uint32_t rapid_fire;
     int touching;
     SDL_FingerID finger;
@@ -224,8 +227,15 @@ void input_close(input_t *input);
 /* Returns 1 when the state may have changed. */
 int input_event(input_t *input, const SDL_Event *event, const screens_t *screens, int width, int height);
 void input_state(const input_t *input, nds_input_t *state);
-void input_rapid_fire(input_t *input);
+void input_forget_touch(input_t *input);
+/* `touch_keys` are the DS keys that are held on the touch controls. */
+void input_rapid_fire(input_t *input, uint32_t touch_keys);
 void input_rumble(input_t *input, int on);
+/* While a screen is open, every key goes to ui_key() and the stick to
+ * ui_stick(), and the game gets nothing: what is held is let go of. When it
+ * closes, keys that are still held count once they are pressed again. A stick
+ * or trigger that is held at either moment counts once it has rested. */
+void input_capture(input_t *input, int on);
 
 /* --- saves.c --- */
 
@@ -271,6 +281,8 @@ typedef struct {
     unsigned textures[2];
     unsigned buffer;
     unsigned scale;         /* of the textures */
+    int textures_16bit;     /* as they are, not as the settings are now */
+    int hires_3d;
     screens_t screens;
 } video_t;
 
@@ -280,8 +292,16 @@ void video_close(video_t *video);
 void video_start(video_t *video, nds_t *core, const settings_t *settings);
 /* after a change of the window or the layout */
 void video_layout(video_t *video, nds_t *core, const config_t *config);
+/* The same for new places of the screens only: without loading the filter. */
+void video_move(video_t *video, const config_t *config);
 int video_resized(video_t *video);
-void video_draw(video_t *video, nds_t *core, const settings_t *settings);
+void video_draw(video_t *video, nds_t *core);
 void video_draw_black(void);
+/* after a change of _Hires3D or _GlUse16Bit, while the core stands still */
+void video_format(video_t *video, nds_t *core, const settings_t *settings);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
