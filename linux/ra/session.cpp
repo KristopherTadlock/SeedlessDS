@@ -202,7 +202,10 @@ static void read_achievements()
         auto bucket = std::find_if(buckets->begin(), buckets->end(), [&](const Bucket &b) { return b.type == type; });
         if (bucket == buckets->end())
             bucket = buckets->insert(bucket, Bucket{ type, f[1], {} });
-        bucket->achievements.push_back({ number(f[2]), f[3], f[4], number(f[5]), number(f[6]), f[7], number(f[8]), f[9] });
+        // rcheevos has percents already, and ra_core.c gives the app a hundred
+        // times that, so that it draws no progress. Here it is drawn.
+        const int percent = number(f[8]) / 100;
+        bucket->achievements.push_back({ number(f[2]), f[3], f[4], number(f[5]), number(f[6]), f[7], percent, f[9] });
     }
     ra_core_free_lines(lines);
     publish([&](State &state) { state.achievements = buckets; });

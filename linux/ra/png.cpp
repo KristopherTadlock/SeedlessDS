@@ -93,7 +93,8 @@ bool decode_png(const std::string &data, Image &image)
 
     const int channels = kind == 0 || kind == 3 ? 1 : kind == 2 ? 3 : kind == 4 ? 2 : kind == 6 ? 4 : 0;
     const bool small = depth == 1 || depth == 2 || depth == 4;
-    if (channels == 0 || !(depth == 8 || (depth == 16 && kind != 3) || (small && channels == 1)))
+    if (channels == 0 || (kind == 3 && colors == 0)
+        || !(depth == 8 || (depth == 16 && kind != 3) || (small && channels == 1)))
         return false;
     const size_t bits = static_cast<size_t>(channels * depth), columns = static_cast<size_t>(width);
     const size_t row_bytes = (columns * bits + 7) / 8, lines = static_cast<size_t>(height);
