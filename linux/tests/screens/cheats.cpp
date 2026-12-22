@@ -51,6 +51,7 @@ const char chinese[] = "\xe6\x97\xa0\xe9\x99\x90\xe7\x94\x9f\xe5\x91\xbd";      
 
 void small_database()
 {
+    ui_stop(); // the last one is still for the core of the last test
     core = FakeCore();
     core.folders = { { "Money" }, { "Empty" }, { "Speed", true } };
     core.cheats = { { japanese, "a note", 0 }, { "Slow", "", 2, true }, { "Lost", "", -1 }, { chinese, "", 0 },
@@ -88,12 +89,19 @@ void test_database()
     show(make_cheats_screen());
     press(KEY_B);
     CHECK_EQUAL(core.updates, 1);
+
+    // the program ends with the screen open
+    show(make_cheats_screen());
+    press(KEY_A);
+    ui_stop();
+    CHECK_EQUAL(core.updates, 2);
 }
 
 // Thousands of cheats, as the largest games of a full database have.
 void test_large()
 {
     constexpr int COUNT = 6000, EACH = 40;
+    ui_stop(); // the last one is still for the core of the last test
     core = FakeCore();
     for (int i = 0; i < COUNT; i++) {
         if (i % EACH == 0)
@@ -140,6 +148,7 @@ void test_large()
 
 void test_custom()
 {
+    ui_stop(); // the last one is still for the core of the last test
     core = FakeCore();
     test_start(640, 480);
     show(make_cheats_screen());

@@ -107,13 +107,16 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           failed=
-          for part in screens play ra; do
+          for part in screens play ra product; do
             if [ -f "linux/tests/$part/ci.sh" ]; then
               echo "== $part"
               bash "linux/tests/$part/ci.sh" /usr/bin/seedlessds rom/smoke.nds build out || failed="$failed $part"
             fi
           done
           if [ -n "$failed" ]; then echo "FAILED:$failed"; exit 1; fi
+      - name: Compare time and memory with the program without screens
+        if: ${{ !cancelled() }}
+        run: bash linux/tests/product/measure.sh /usr/bin/seedlessds rom/smoke.nds build out third-party-dl
       - name: Keep the pictures and logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -368,6 +368,27 @@ void test_scopes()
     press(KEY_A);
     CHECK(called("clear") && !fake.per_game && !ui_is_open());
     CHECK(!called("save 1"));
+
+    // what was changed before goes with the others
+    open_settings(true);
+    open_category(AUDIO);
+    press(KEY_A);
+    press(KEY_B);
+    press(KEY_UP);
+    press_times(KEY_UP, 10);
+    press(KEY_A);
+    press(KEY_RIGHT);
+    press(KEY_A);
+    CHECK(called("clear") && !fake.per_game && !ui_is_open());
+    CHECK(!called("save 1"));
+
+    // the program ends with the screen open
+    open_settings();
+    open_category(AUDIO);
+    press(KEY_A);
+    CHECK(!called("save 0"));
+    ui_stop();
+    CHECK(called("save 0") && !fake.global.sound);
 }
 
 void test_before_other_screens()

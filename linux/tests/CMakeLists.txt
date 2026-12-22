@@ -36,7 +36,7 @@ foreach(language en zh)
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;LC_ALL=;LC_MESSAGES=;LANG=${language}.UTF-8")
 endforeach()
 
-foreach(part screens play ra)
+foreach(part screens play ra product)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${part}/CMakeLists.txt")
         add_subdirectory(${part})
     endif()

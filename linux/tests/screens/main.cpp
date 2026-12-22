@@ -113,6 +113,7 @@ int main(int count, char **arguments)
     }
     for (auto test : { test_settings, test_screens, test_cheats }) {
         test();
+        ui_stop();
         core = FakeCore();
     }
     test_stop();
