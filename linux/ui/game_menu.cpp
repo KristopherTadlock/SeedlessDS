@@ -151,7 +151,9 @@ private:
 
     static void open(ScreenPtr screen) { ui_push(std::move(screen)); }
 
-    // The rows of the app in its order. "Show controls" is there only for a
+    // The rows of the app in its order, and "Touch pointer" right behind the
+    // first: a game may need it from its first screen on, and a pad gets there
+    // with one step. "Show controls" is there only for a
     // touch screen. "Change layout" is there unless one screen is shown alone;
     // the app also hides it for the presets of a second display, which Linux
     // does not have.
@@ -165,6 +167,9 @@ private:
             return out.back();
         };
         add(Icon::PLAY, STR_menu_resume, ui_close_all).highlighted = true;
+        Option &pointer = add(Icon::POINTER, STR_linux_touch_pointer, [] { app_set_pen(!app_pen()); ui_close_all(); });
+        pointer.active = app_pen() != 0;
+        pointer.more = tr(pointer.active ? STR_linux_on : STR_linux_off);
         add(Icon::SETTINGS, STR_common_settings, [] { open(make_settings_screen(false)); });
         Option &game = add(Icon::TUNE, STR_common_game_settings, [] { open(make_settings_screen(true)); });
         game.active = per_game;

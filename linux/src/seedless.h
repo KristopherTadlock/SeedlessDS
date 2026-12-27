@@ -96,12 +96,12 @@ typedef struct {
 } nudge_t;
 
 #define DS_KEYS 12
-#define SPECIAL_KEYS 10
+#define SPECIAL_KEYS 11
 
 /* Android key codes; -1 is none. */
 typedef struct {
     int ds[DS_KEYS];
-    int special[SPECIAL_KEYS]; /* by function number, 1 to 9 */
+    int special[SPECIAL_KEYS]; /* by function number, 1 to 10 */
 } keymap_t;
 
 typedef struct {
@@ -113,6 +113,7 @@ typedef struct {
     nudge_t bottom;
     keymap_t keys;
     int has_per_game;
+    int show_touch;         /* the touch screen is shown in every layout, for the pointer */
     char folder[PATH_MAX];  /* .../shared_prefs */
     char global_file[48];   /* the names of the files in it, without .xml */
     char game_file[48];
@@ -157,6 +158,8 @@ typedef struct {
 
 void layout_screens(const settings_t *settings, const nudge_t *top, const nudge_t *bottom,
                     int width, int height, screens_t *screens);
+/* One screen alone is to be the touch screen, whatever the settings have. */
+void layout_show_touch(settings_t *settings);
 /* Whether the settings that layout_screens() uses are the same. */
 int layout_same(const settings_t *first, const settings_t *second);
 /* How far the picture is turned in a window of this size. */
@@ -167,6 +170,11 @@ void layout_from_window(int turn, float width, float height, float *x, float *y)
 void layout_vertices(const screens_t *screens, int width, int height, float vertices[24]);
 /* A point of the window. Returns 0 outside the bottom screen. */
 int layout_touch(const screens_t *screens, float x, float y, int *touch_x, int *touch_y);
+/* A point of the turned picture to one of the window. */
+void layout_to_window(const screens_t *screens, float *x, float *y);
+/* A dot of the touch screen to a point of the picture before it is turned.
+ * Returns 0 while the touch screen is not shown. */
+int layout_from_touch(const screens_t *screens, float touch_x, float touch_y, float *x, float *y);
 
 /* --- input.c --- */
 
@@ -182,7 +190,9 @@ enum {
     SPECIAL_MICROPHONE_NOISE,
     SPECIAL_CYCLE_LAYOUTS,
     SPECIAL_RAPID_FIRE,
+    SPECIAL_PEN,        /* the touch pointer; only Linux has it, the app ignores its key */
 };
+#define PEN_CODE 107    /* its key by default: the right stick's button, which nothing else has */
 
 typedef void (*special_fn)(void *user, int function, int pressed);
 
@@ -192,9 +202,26 @@ typedef struct {
     uint32_t elements;  /* bits of input_elements */
     uint32_t ignored;   /* those that were held when a screen closed */
     int16_t stick_x, stick_y;
+    int16_t right_x, right_y;
+    int pen_key_alone;  /* the pointer's key is down and no other was with it */
     int16_t trigger_left, trigger_right;
     int axes_ignored;   /* bits of SDL's axes, until they rest */
 } pad_t;
+
+/* The pointer that touches the DS's screen for a pad, a keyboard or a mouse. */
+typedef struct {
+    int on;                 /* it has the D-pad, the right stick and the A button */
+    float x, y;             /* in dots of the touch screen */
+    float nudge_x, nudge_y; /* new presses of the D-pad, one dot each */
+    uint32_t keyboard;      /* the first four bits are directions, then the button */
+    uint32_t held_ms;       /* how long the D-pad is held */
+    uint32_t last;          /* the time of the last step */
+    int fresh;              /* a press that no step has seen */
+    int touches;            /* what the game gets */
+    uint32_t touches_until; /* so long at least */
+    int mouse, mouse_moved, mouse_down;
+    uint32_t mouse_until;
+} pen_t;
 
 typedef struct {
     const keymap_t *map;
@@ -209,6 +236,7 @@ typedef struct {
     int touching;
     SDL_FingerID finger;
     int touch_x, touch_y;
+    pen_t pen;
 } input_t;
 
 typedef struct {
@@ -228,6 +256,15 @@ void input_close(input_t *input);
 int input_event(input_t *input, const SDL_Event *event, const screens_t *screens, int width, int height);
 void input_state(const input_t *input, nds_input_t *state);
 void input_forget_touch(input_t *input);
+/* The touch pointer. While it is on, the D-pad and the right stick move it and
+ * the A button touches; the left stick and all other keys stay the game's. A
+ * mouse moves it at any time, and it goes some seconds after the mouse rests.
+ * A finger on the display goes first. */
+void input_pen(input_t *input, int on);
+/* Whether it is to be seen, and input_pen_step() to be called. */
+int input_pen_shown(const input_t *input);
+/* Moves it. `now` is in milliseconds. Returns 1 when the state may have changed. */
+int input_pen_step(input_t *input, uint32_t now);
 /* `touch_keys` are the DS keys that are held on the touch controls. */
 void input_rapid_fire(input_t *input, uint32_t touch_keys);
 void input_rumble(input_t *input, int on);

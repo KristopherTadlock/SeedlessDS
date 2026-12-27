@@ -1,6 +1,7 @@
 // Entering a text. Thimsy's Dual Screen plane has a keyboard for the pad and
 // the touch screen; the program finds it in the process, where Thimsy loads
-// libthimsy-plane. Without it a dialog takes the keys of a real keyboard.
+// libthimsy-plane. Without it the dialog has a keyboard of its own, and takes
+// the keys of a real one too.
 #include <algorithm>
 #include <cstring>
 
@@ -48,6 +49,25 @@ private:
         function = reinterpret_cast<Function>(dlsym(RTLD_DEFAULT, name));
     }
 };
+
+// The keys of the dialog: four rows of ten letters, and one of wider keys.
+constexpr int COLUMNS = 10, LETTER_ROWS = 4;
+enum Page { SMALL, CAPITALS, SIGNS };
+const char *const pages[][LETTER_ROWS] = {
+    { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-" },
+    { "1234567890", "QWERTYUIOP", "ASDFGHJKL\"", "ZXCVBNM!?_" },
+    { "1234567890", "!@#$%^&*()", "-_=+[]{}\\|", ";:'\"<>/?~`" },
+};
+enum WideKey { SHIFT_KEY, SIGNS_KEY, SPACE_KEY, DELETE_KEY, CANCEL_KEY, OK_KEY, WIDE_KEYS };
+constexpr float wide_from[WIDE_KEYS + 1] = { 0, 1, 2.5f, 4.5f, 5.5f, 8, 10 }; // in columns
+
+int wide_key_at(float column)
+{
+    int key = 0;
+    while (key + 1 < WIDE_KEYS && column >= wide_from[key + 1])
+        key++;
+    return key;
+}
 
 int units_of(unsigned char first) { return first >= 0xf0 ? 2 : 1; } // a pair in UTF-16
 
@@ -98,11 +118,14 @@ public:
 
     bool is_dialog() const override { return true; }
 
-    void draw(float width, float) override
+    void draw(float width, float height) override
     {
         // The plane's keyboard is at the bottom, or on the other screen.
-        const float w = std::min(dp(360), width - dp(24)), x = (width - w) / 2, y = dp(16);
-        const float h = dp(20 + 12 + 40 + 16 + 42 + 16) + line_height(16, Face::TITLE);
+        const float w = std::min(dp(shown_ ? 360 : 440), width - dp(shown_ ? 24 : 16)), x = (width - w) / 2;
+        const float y = dp(shown_ ? 16 : 8), above = dp(20 + 12 + 40 + 12) + line_height(16, Face::TITLE);
+        const float room = (height - y * 2 - above - dp(12)) / (LETTER_ROWS + 1);
+        const float key_h = std::clamp(room, dp(20), dp(44));
+        const float h = shown_ ? above + dp(4 + 42 + 16) : above + key_h * (LETTER_ROWS + 1) + dp(12);
         fill(x, y, w, h, color::SURFACE, 17);
         outline(x, y, w, h, color::LINE, 1, 17);
         draw_text(x + dp(20), y + dp(20), title_, 16, color::TEXT, Face::TITLE, w - dp(40));
@@ -128,6 +151,10 @@ public:
         float end = seen.empty() ? 0 : draw_text(x + dp(32), text_y, seen, 14, color::TEXT);
         fill(x + dp(32) + end + dp(1), text_y, dp(1.5f), line, color::GREEN);
 
+        if (!shown_) {
+            draw_keys(x + dp(12), field + dp(40 + 12), w - dp(24), key_h);
+            return;
+        }
         const float by = field + dp(40 + 16), wide = (inner - dp(10)) / 2;
         button(x + dp(20), by, wide, tr(STR_common_cancel), color::SURFACE2);
         button(x + dp(30) + wide, by, wide, tr(STR_common_ok), color::GREEN);
@@ -144,13 +171,33 @@ public:
             return;
         if (key_is_cancel(code)) {
             ui_pop(this);
-        } else if (key_is_accept(code)) {
+            return;
+        }
+        switch (code) {
+        case KEY_START:
+        case KEY_ENTER:
+        case KEY_NUMPAD_ENTER:
             finish(text_);
-        } else if (code == BACKSPACE && !text_.empty()) {
-            size_t end = text_.size() - 1;
-            while (end > 0 && (text_[end] & 0xc0) == 0x80)
-                end--;
-            text_.erase(end);
+            return;
+        case KEY_A:
+        case KEY_CENTER:
+            if (row_ < LETTER_ROWS)
+                letter(row_, column_);
+            else
+                wide(wide_key_at(static_cast<float>(column_)));
+            return;
+        case KEY_X:
+        case BACKSPACE:
+            erase();
+            return;
+        case KEY_Y:
+            wide(SHIFT_KEY);
+            return;
+        case KEY_UP: row_ = (row_ + LETTER_ROWS) % (LETTER_ROWS + 1); break;
+        case KEY_DOWN: row_ = (row_ + 1) % (LETTER_ROWS + 1); break;
+        case KEY_LEFT: sideways(-1); break;
+        case KEY_RIGHT: sideways(1); break;
+        default: break;
         }
     }
 
@@ -181,6 +228,98 @@ private:
     int max_units_;
     bool masked_, shown_ = false;
     std::function<void(const std::string &)> on_text_;
+    Page page_ = SMALL;
+    int row_ = 1, column_ = 0;  // the selected key; of a wide one a column it covers
+
+    void erase()
+    {
+        if (text_.empty())
+            return;
+        size_t end = text_.size() - 1;
+        while (end > 0 && (text_[end] & 0xc0) == 0x80)
+            end--;
+        text_.erase(end);
+    }
+
+    void letter(int row, int column)
+    {
+        const char text[2] = { pages[page_][row][column], 0 };
+        typed(text);
+        if (page_ == CAPITALS) // for one letter, as on a phone
+            page_ = SMALL;
+    }
+
+    void wide(int key)
+    {
+        switch (key) {
+        case SHIFT_KEY: page_ = page_ == CAPITALS ? SMALL : CAPITALS; break;
+        case SIGNS_KEY: page_ = page_ == SIGNS ? SMALL : SIGNS; break;
+        case SPACE_KEY: typed(" "); break;
+        case DELETE_KEY: erase(); break;
+        case CANCEL_KEY: ui_pop(this); break;
+        case OK_KEY: finish(text_); break;
+        }
+    }
+
+    // To the next key; the wide ones take one step each.
+    void sideways(int step)
+    {
+        const int before = wide_key_at(static_cast<float>(column_));
+        do {
+            column_ = (column_ + step + COLUMNS) % COLUMNS;
+        } while (row_ == LETTER_ROWS && wide_key_at(static_cast<float>(column_)) == before);
+    }
+
+    // One key; returns whether it was touched.
+    static bool draw_key(float x, float y, float w, float h, ImU32 color, bool selected)
+    {
+        const float gap = dp(2);
+        fill(x + gap, y + gap, w - gap * 2, h - gap * 2, color, 7);
+        if (selected)
+            outline(x + gap, y + gap, w - gap * 2, h - gap * 2, color::RED, 2, 7);
+        return tapped(x, y, w, h);
+    }
+
+    void draw_keys(float x, float y, float w, float key_h)
+    {
+        const float key_w = w / COLUMNS, size = std::min(15.0f, key_h / dp(1) * 0.55f);
+        int touched_row = -1, touched = 0;
+        for (int row = 0; row < LETTER_ROWS; row++) {
+            for (int column = 0; column < COLUMNS; column++) {
+                const float at = x + key_w * static_cast<float>(column), top = y + key_h * static_cast<float>(row);
+                if (draw_key(at, top, key_w, key_h, color::SURFACE2, row == row_ && column == column_))
+                    touched_row = row, touched = column;
+                draw_text_in(at, top, key_w, key_h, std::string(1, pages[page_][row][column]), size, color::TEXT);
+            }
+        }
+        const float top = y + key_h * LETTER_ROWS;
+        const int selected = row_ == LETTER_ROWS ? wide_key_at(static_cast<float>(column_)) : -1;
+        for (int key = 0; key < WIDE_KEYS; key++) {
+            const float at = x + key_w * wide_from[key], wide = key_w * (wide_from[key + 1] - wide_from[key]);
+            const bool on = (key == SHIFT_KEY && page_ == CAPITALS) || (key == SIGNS_KEY && page_ == SIGNS);
+            if (draw_key(at, top, wide, key_h, key == OK_KEY ? color::GREEN : on ? color::GREEN_DIM : color::SURFACE3,
+                         key == selected))
+                touched_row = LETTER_ROWS, touched = key;
+            const float icon = std::min(18.0f, key_h / dp(1) * 0.6f);
+            if (key == SHIFT_KEY || key == DELETE_KEY)
+                draw_icon(key == SHIFT_KEY ? Icon::SHIFT : Icon::BACK, at + (wide - dp(icon)) / 2,
+                          top + (key_h - dp(icon)) / 2, icon, on ? color::GREEN : color::TEXT);
+            else
+                draw_text_in(at + dp(3), top, wide - dp(6), key_h, key == SIGNS_KEY ? "#+=" : key == SPACE_KEY
+                             ? tr(STR_linux_space) : tr(key == OK_KEY ? STR_common_ok : STR_common_cancel),
+                             std::min(size, 12.5f), color::TEXT, Face::BOLD);
+        }
+        // the last thing here: it may close the dialog
+        if (touched_row >= 0 && touched_row < LETTER_ROWS) {
+            row_ = touched_row;
+            column_ = touched;
+            letter(touched_row, touched);
+            ui_redraw();
+        } else if (touched_row == LETTER_ROWS) {
+            wide(touched);
+            ui_redraw();
+        }
+    }
 
     static void button(float x, float y, float w, const std::string &text, ImU32 color)
     {

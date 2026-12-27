@@ -7,7 +7,7 @@
 
 namespace {
 
-constexpr int FUNCTIONS = 9, NAME_UNITS = 60;
+constexpr int FUNCTIONS = SPECIAL_KEYS - 1, NAME_UNITS = 60;
 constexpr Uint32 WAIT_MS = 10000;
 
 // by the number of the DS key, KeyMap.buttons
@@ -18,7 +18,7 @@ const string_id_t key_labels[DS_KEYS] = {
 const string_id_t function_labels[FUNCTIONS] = {
     STR_common_fast_forward, STR_common_quick_save, STR_common_quick_load, STR_common_swap_screens,
     STR_common_swap_layouts_1_2, STR_keymap_show_hide_buttons, STR_common_microphone_noise, STR_common_cycle_layouts,
-    STR_common_turbo_rapid_fire,
+    STR_common_turbo_rapid_fire, STR_linux_touch_pointer,
 };
 
 // Waits for one key, whatever it is: also the one that goes back. A pad has

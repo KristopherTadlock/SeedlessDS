@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What only the Linux program says. The names begin with "linux_". The hint
+     names the button by its place: its letter is not the same on every pad. -->
+<resources>
+    <string name="linux_touch_pointer">Touch pointer</string>
+    <string name="linux_on">On</string>
+    <string name="linux_off">Off</string>
+    <string name="linux_pointer_hint">D-pad: move. Lower button: touch, hold to drag. The game menu turns it off.</string>
+    <string name="linux_space">Space</string>
+</resources>

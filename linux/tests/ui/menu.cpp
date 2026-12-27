@@ -36,7 +36,8 @@ static bool layout_row;    // "Change layout" is to be there: not with the defau
 // All rows, in the app's order.
 static std::vector<std::string> rows()
 {
-    std::vector<std::string> all = { tr(STR_menu_resume), tr(STR_common_settings), tr(STR_common_game_settings),
+    std::vector<std::string> all = { tr(STR_menu_resume), tr(STR_linux_touch_pointer), tr(STR_common_settings),
+                                     tr(STR_common_game_settings),
                                      tr(STR_common_save_state), tr(STR_common_load_state), tr(STR_common_cheats) };
     if (fake.title != nullptr)
         all.push_back(tr(STR_common_achievements));
@@ -86,7 +87,7 @@ static void test_rows()
             }
             open_menu();
             const std::vector<std::string> want = rows();
-            CHECK_EQUAL(want.size(), variant == 1 ? 17 : 13);
+            CHECK_EQUAL(want.size(), variant == 1 ? 18 : 14);
             CHECK(on_screen(tr(STR_menu_paused)));
             CHECK(on_screen(tr(fake.per_game ? STR_menu_per_game_settings : STR_menu_global_settings)));
             CHECK(on_screen(tr(fake.per_game ? STR_common_active_3 : STR_menu_global_2)));
@@ -132,7 +133,7 @@ static void test_layout_row()
                 fake.settings.external_display_type = external;
                 open_menu();
                 const bool wanted = external == 0 || (preset == 0 && single == 0);
-                press_times(KEY_RIGHT, 9); // the row behind the presets
+                press_times(KEY_RIGHT, 10); // the row behind the presets
                 CHECK_EQUAL(on_screen(tr(STR_menu_change_layout)), wanted);
                 press(KEY_A);
                 CHECK_EQUAL(called("shortcut 8 0"), wanted);
@@ -147,7 +148,7 @@ static void test_actions()
         const char *call;
         bool closes;
     } actions[] = {
-        { STR_menu_resume, "", true }, { STR_common_settings, "settings", false },
+        { STR_menu_resume, "", true }, { STR_linux_touch_pointer, "pen 1", true }, { STR_common_settings, "settings", false },
         { STR_common_game_settings, "game settings", false }, { STR_common_save_state, "states", false },
         { STR_common_load_state, "load", false }, { STR_common_cheats, "cheats", false },
         { STR_common_achievements, "achievements", false }, { STR_common_leaderboards, "leaderboards", false },
@@ -197,6 +198,21 @@ static void test_actions()
     select_row(STR_menu_open_lid);
     press(KEY_ENTER);
     CHECK(called("lid 0"));
+
+    // the touch pointer is one step away, and goes the same way
+    test_start();
+    open_menu();
+    CHECK(on_screen(tr(STR_linux_off)));
+    press(KEY_RIGHT);
+    press(KEY_A);
+    CHECK(called("pen 1") && !ui_is_open());
+    test_start();
+    fake.pen = true;
+    open_menu();
+    CHECK(on_screen(tr(STR_linux_on)));
+    select_row(STR_linux_touch_pointer);
+    press(KEY_A);
+    CHECK(called("pen 0") && !ui_is_open());
 
     // what opened the menu closes it, from the first row on
     for (int code : { KEY_GUIDE, KEY_BACK, KEY_ESCAPE, KEY_B }) {
@@ -294,6 +310,7 @@ static void test_held_keys()
 {
     test_start();
     open_menu();
+    press(KEY_RIGHT);
     ui_key(KEY_RIGHT, 1);
     run_for(200);
     ui_key(KEY_RIGHT, 0);
@@ -301,10 +318,10 @@ static void test_held_keys()
     press(KEY_A);
     CHECK(called("settings")); // one step
     press(KEY_B);
-    press(KEY_LEFT);
+    press_times(KEY_LEFT, 2);
 
     ui_key(KEY_RIGHT, 1);
-    run_for(1500); // more than all rows
+    run_for(2500); // more than all rows
     ui_key(KEY_RIGHT, 0);
     frame();
     press(KEY_A);
@@ -313,7 +330,7 @@ static void test_held_keys()
     press_times(KEY_LEFT, 20);
 
     // Accept does not repeat
-    press(KEY_RIGHT);
+    press_times(KEY_RIGHT, 2);
     ui_key(KEY_A, 1);
     run_for(600);
     ui_key(KEY_A, 0);
@@ -419,6 +436,116 @@ static void test_touch()
     }
 }
 
+// How far the mouse moves on the picture as it is seen, or its button.
+static void mouse(Uint32 type, int x, int y = 0, Uint32 which = 0)
+{
+    SDL_Event event = {};
+    event.type = type;
+    if (type == SDL_MOUSEMOTION) {
+        event.motion.which = which;
+        event.motion.xrel = x;
+        event.motion.yrel = y;
+    } else {
+        event.button.which = which;
+        event.button.button = static_cast<Uint8>(x);
+        event.button.state = type == SDL_MOUSEBUTTONDOWN ? SDL_PRESSED : SDL_RELEASED;
+    }
+    ui_event(&event);
+}
+
+static void mouse_to(float to_x, float to_y)
+{
+    float x, y;
+    int pressed;
+    mouse(SDL_MOUSEMOTION, 1); // the first move puts it in the middle
+    ui_mouse_place(&x, &y, &pressed);
+    mouse(SDL_MOUSEMOTION, static_cast<int>(std::lround(to_x - x)), static_cast<int>(std::lround(to_y - y)));
+    ui_mouse_place(&x, &y, &pressed);
+    CHECK(std::fabs(x - to_x) <= 1 && std::fabs(y - to_y) <= 1);
+}
+
+// Thimsy's Mouse Mode over the menus.
+static void test_mouse()
+{
+    float x, y;
+    int pressed;
+    for (const Size &size : sizes) {
+        start(size);
+        const float w = static_cast<float>(size.turn % 180 ? size.height : size.width);
+        const float h = static_cast<float>(size.turn % 180 ? size.width : size.height);
+        open_menu();
+        CHECK(!ui_mouse_place(&x, &y, &pressed));
+        mouse(SDL_MOUSEMOTION, 40, 0, SDL_TOUCH_MOUSEID);   // what SDL makes of a finger
+        CHECK(!ui_mouse_place(&x, &y, &pressed));
+
+        // from the middle, and no further than the edges
+        mouse(SDL_MOUSEMOTION, 10, -5);
+        CHECK(ui_mouse_place(&x, &y, &pressed) && !pressed);
+        CHECK(std::fabs(x - (w / 2 + 10)) <= 1 && std::fabs(y - (h / 2 - 5)) <= 1);
+        mouse(SDL_MOUSEMOTION, 9000, 9000);
+        ui_mouse_place(&x, &y, &pressed);
+        CHECK(x == w - 1 && y == h - 1);
+        mouse(SDL_MOUSEMOTION, -9000, -9000);
+        ui_mouse_place(&x, &y, &pressed);
+        CHECK(x == 0 && y == 0);
+
+        // a click where it is; the right button is nothing
+        const Drawn *found = find_text(tr(STR_common_settings));
+        CHECK(found != nullptr);
+        if (found == nullptr)
+            continue;
+        mouse_to(found->x + found->w / 2, found->y + found->h / 2);
+        for (int button : { SDL_BUTTON_RIGHT, SDL_BUTTON_LEFT }) {
+            CHECK(!called("settings"));
+            mouse(SDL_MOUSEBUTTONDOWN, button);
+            frame();
+            CHECK_EQUAL(ui_mouse_place(&x, &y, &pressed) && pressed, button == SDL_BUTTON_LEFT);
+            mouse(SDL_MOUSEBUTTONUP, button);
+            frame();
+            frame();
+        }
+        CHECK(called("settings"));
+        CHECK(ui_mouse_place(&x, &y, &pressed) && !pressed);
+    }
+
+    // a press that moves away is a drag and chooses nothing
+    test_start();
+    open_menu();
+    const Drawn *found = find_text(tr(STR_common_settings));
+    CHECK(found != nullptr);
+    if (found == nullptr)
+        return;
+    mouse_to(found->x + found->w / 2, found->y + found->h / 2);
+    mouse(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT);
+    frame();
+    mouse(SDL_MOUSEMOTION, 60, 0);
+    frame();
+    mouse(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT);
+    frame();
+    frame();
+    CHECK(!called("settings"));
+
+    // it stays as long as it is pressed, and goes when it has rested
+    mouse(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT);
+    run_for(4300);
+    CHECK(ui_mouse_place(&x, &y, &pressed) && pressed);
+    mouse(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT);
+    frame();
+    run_for(3000);
+    CHECK(ui_mouse_place(&x, &y, &pressed));
+    run_for(1300);
+    CHECK(!ui_mouse_place(&x, &y, &pressed));
+
+    // the next menu begins without it, also when a button is still down
+    mouse(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT);
+    ui_close_all();
+    open_menu();
+    CHECK(!ui_mouse_place(&x, &y, &pressed) && !pressed);
+    ui_close_all();
+    mouse(SDL_MOUSEMOTION, 5, 5); // the game's
+    CHECK(!ui_mouse_place(&x, &y, &pressed));
+}
+
 static void test_context()
 {
     test_start();
@@ -448,7 +575,12 @@ static void test_context()
     frame();
     CHECK(on_screen("touch controls") && on_screen("pop-up"));
     open_menu();
-    CHECK(!on_screen("touch controls") && on_screen("pop-up"));
+    CHECK(!on_screen("touch controls") && on_screen("pop-up") && !on_screen("pointer"));
+    fake.pen_layer = true; // a mouse, over everything
+    frame();
+    CHECK(on_screen("pointer") && drawn.back().text == "pointer");
+    fake.pen_layer = false;
+    frame();
     ui_next_ms();
     fake.pop_up = false;
     CHECK_EQUAL(ui_next_ms(), 0); // it has to go from the display
@@ -456,6 +588,11 @@ static void test_context()
     fake.pop_up = true;
     fake.controls_layer = false;
     frame();
+    fake.pop_up = false;
+    fake.pen_layer = true; // alone over the game
+    frame();
+    CHECK(on_screen("pointer") && !on_screen("pop-up"));
+    fake.pen_layer = false;
     fake.pop_up = false;
     frame();
     CHECK(ImGui::GetCurrentContext() != nullptr); // a little later, for the next pop-up
@@ -562,10 +699,85 @@ static void test_text_entry()
     fake_plane.refuses = true; // the plane shows something else: the dialog
     enter("", 10, false);
     type("yes");
-    press(KEY_A);
+    press(KEY_START);
     CHECK_EQUAL(entered, "yes");
     CHECK_EQUAL(fake_plane.closed, 2);
     fake_plane = FakePlane();
+}
+
+// Moves to a key of the dialog's keyboard by its row and column and presses it.
+// Sideways in a row of letters, where each step is one column.
+static void pad_types(int &row, int &column, int to_row, int to_column)
+{
+    auto rows = [&] { press_times(to_row > row ? KEY_DOWN : KEY_UP, std::abs(to_row - row)); };
+    if (row == 4)
+        rows();
+    press_times(to_column > column ? KEY_RIGHT : KEY_LEFT, std::abs(to_column - column));
+    if (row != 4)
+        rows();
+    row = to_row;
+    column = to_column;
+    press(KEY_A);
+}
+
+// The dialog's own keyboard, with the D-pad and buttons only, and with a finger.
+static void test_text_with_pad()
+{
+    for (const Size &size : sizes) {
+        start(size);
+        open_menu();
+        enter("", 12, false);
+        for (const char *text : { "1", "0", "q", "p", "a", "'", "z", "-", "#+=" })
+            CHECK(on_screen(text));
+        CHECK(on_screen(tr(STR_linux_space)) && on_screen(tr(STR_common_ok)) && on_screen(tr(STR_common_cancel)));
+        for (const Drawn &text : drawn)
+            CHECK(text.y + text.h <= static_cast<float>(size.turn % 180 ? size.width : size.height));
+
+        int row = 1, column = 0;        // it starts at q
+        press(KEY_Y);                   // Shift, for one letter
+        CHECK(on_screen("Q"));
+        pad_types(row, column, 2, 4);   // G
+        CHECK(on_screen("g") && !on_screen("Q"));
+        pad_types(row, column, 1, 8);   // o
+        pad_types(row, column, 4, 3);   // Space
+        pad_types(row, column, 0, 1);   // 2
+        CHECK(on_screen("Go 2"));
+        press(KEY_X);
+        press(KEY_X);
+        CHECK(on_screen("Go"));
+        pad_types(row, column, 4, 1);   // the signs, and they stay
+        CHECK(on_screen("@"));
+        pad_types(row, column, 1, 1);   // @
+        pad_types(row, column, 1, 0);   // !
+        CHECK(on_screen("Go@!"));
+        pad_types(row, column, 4, 5);   // the key that deletes
+        CHECK(on_screen("Go@"));
+        // the wide keys take one step each, and the ends meet
+        press(KEY_RIGHT);               // Cancel
+        press(KEY_RIGHT);               // OK
+        press(KEY_RIGHT);               // Shift
+        press(KEY_LEFT);
+        press(KEY_A);
+        CHECK_EQUAL(entered, "Go@");
+        CHECK(ui_is_open() && on_screen(tr(STR_menu_resume)));
+
+        enter("ab", 12, false);
+        press(KEY_UP);
+        press(KEY_UP);                  // from the numbers to the last row
+        press_times(KEY_LEFT, 2);       // Cancel
+        press(KEY_A);
+        CHECK_EQUAL(entered, "(none)");
+        enter("ab", 12, false);
+        press(KEY_B);
+        CHECK_EQUAL(entered, "(none)");
+
+        enter("ab", 3, false);
+        tap_text("p");
+        tap_text("p");                  // full
+        CHECK(on_screen("abp") && !on_screen("abpp"));
+        tap_text(tr(STR_common_ok));
+        CHECK_EQUAL(entered, "abp");
+    }
 }
 
 namespace {
@@ -793,8 +1005,8 @@ int main()
         std::cerr << SDL_GetError() << "\n";
         return 1;
     }
-    for (auto test : { test_texts, test_rows, test_layout_row, test_actions, test_icon, test_confirm, test_held_keys, test_touch, test_context,
-                       test_text_entry, test_row_list, test_paragraph, test_choice })
+    for (auto test : { test_texts, test_rows, test_layout_row, test_actions, test_icon, test_confirm, test_held_keys, test_touch, test_mouse, test_context,
+                       test_text_entry, test_text_with_pad, test_row_list, test_paragraph, test_choice })
         test();
     test_stop();
     SDL_Quit();

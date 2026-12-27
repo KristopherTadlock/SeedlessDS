@@ -49,7 +49,7 @@ float draw_paragraph(float x, float y, float room, const std::string &text, floa
 
 enum class Icon {
     PLAY, SETTINGS, TUNE, SAVE, FOLDER, BOLT, TROPHY, LEADERBOARD, EDIT, SHOW, HIDE, SWAP, DASHBOARD, MOON, HELP,
-    RESTART, EXIT, WARNING, CHEVRON, BACK, CHECK, REMOVE, ADD, CLOSE,
+    RESTART, EXIT, WARNING, CHEVRON, BACK, CHECK, REMOVE, ADD, CLOSE, POINTER, SHIFT,
 };
 void draw_icon(Icon icon, float x, float y, float size_dp, ImU32 color);
 

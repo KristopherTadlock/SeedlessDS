@@ -541,12 +541,48 @@ void app_shortcut(int function, int pressed)
     case SPECIAL_RAPID_FIRE:
         input_rapid_fire(&app.input, play_touch_keys());
         break;
+    case SPECIAL_PEN:
+        app_set_pen(!app_pen());
+        break;
     default:
         break;
     }
 }
 
 int app_fast_forward(void) { return app.fast_forward; }
+
+/* --- the touch pointer --- */
+
+/* The touch screen has to be there for it, also when the player has chosen to
+ * see only the other one. The settings stay, and the screens over the game, one
+ * of which moves the DS's, see what is set. */
+static void show_pen(void)
+{
+    const int shown = input_pen_shown(&app.input) && !ui_is_open();
+    if (app.config.show_touch == shown)
+        return;
+    app.config.show_touch = shown;
+    if (app.config.current.single_screen)
+        video_move(&app.video, &app.config);
+}
+
+int app_pen(void) { return app.input.pen.on; }
+
+void app_set_pen(int on)
+{
+    input_pen(&app.input, on);
+    app.redraw = 1;
+    fprintf(stderr, "seedlessds: touch pointer %s\n", on ? "on" : "off");
+}
+
+int app_pen_place(float *x, float *y, int *pressed)
+{
+    const pen_t *pen = &app.input.pen;
+    if (ui_is_open())
+        return ui_mouse_place(x, y, pressed);
+    *pressed = pen->touches;
+    return input_pen_shown(&app.input) && layout_from_touch(&app.video.screens, pen->x, pen->y, x, y);
+}
 
 static void on_special(void *user, int function, int pressed)
 {
@@ -617,6 +653,9 @@ static void handle_events(void)
         handled = 1;
         handle_event(&event);
     }
+    if (input_pen_shown(&app.input))
+        handled |= input_pen_step(&app.input, SDL_GetTicks());
+    show_pen();
     if (handled)
         send_input();
 }

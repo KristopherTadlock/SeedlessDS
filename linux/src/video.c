@@ -129,7 +129,13 @@ void video_move(video_t *video, const config_t *config)
 {
     float vertices[24];
 
-    layout_screens(&config->current, &config->top, &config->bottom, video->width, video->height, &video->screens);
+    if (config->show_touch) {
+        settings_t settings = config->current;
+        layout_show_touch(&settings);
+        layout_screens(&settings, &config->top, &config->bottom, video->width, video->height, &video->screens);
+    } else {
+        layout_screens(&config->current, &config->top, &config->bottom, video->width, video->height, &video->screens);
+    }
     layout_vertices(&video->screens, video->width, video->height, vertices);
     glBindBuffer(GL_ARRAY_BUFFER, video->buffer);
     glBufferSubData(GL_ARRAY_BUFFER, SCREEN_QUADS, sizeof vertices, vertices);

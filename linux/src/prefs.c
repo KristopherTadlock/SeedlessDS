@@ -574,7 +574,7 @@ void keymap_read(keymap_t *map, const prefs_t *prefs)
     for (int function = 1; function < SPECIAL_KEYS; function++) {
         int used = 0;
         snprintf(name, sizeof name, "%ss_%d", prefix, function);
-        int code = prefs_int(prefs, name, -1);
+        int code = prefs_int(prefs, name, function == SPECIAL_PEN ? PEN_CODE : -1);
         for (int other = 0; other < DS_KEYS; other++)
             used |= map->ds[other] == code;
         for (int other = 1; other < function; other++)

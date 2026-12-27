@@ -50,6 +50,8 @@ Rules:
 | --- | --- | --- | --- |
 | Columns of the game menu | 3 on a display that is wider than high, else 1 | 3 from 560 dp on, 2 below that, 1 on an upright or square display | a 4:3 display is 480 dp wide, where names would be cut |
 | "Show controls" | always there | only with a touch screen | without one there is nothing to show |
+| "Touch pointer", in the menu behind "Resume" and in the key map | — | an arrow on the DS's touch screen for the D-pad: see below | many devices have no touch screen |
+| A mouse | Android makes touches of it | the same, on the touch screen of the DS and in the menus | Thimsy's Mouse Mode turns the pad into one |
 | `_DisableBackButton` | Back does nothing | kept in the file, but Back and Escape open the menu | often it is the only way in: do not show this switch |
 | Back, Escape and Guide | Back opens the menu, a bound key too | they open it only while they have no DS key or function | the key map goes first |
 | Guide in the menu | — | closes the menu | the key that opened it |
@@ -61,7 +63,7 @@ Rules:
 | Icons | Material Symbols | shapes drawn after them | no other font is needed |
 | Animations, a list that keeps moving after a drag | there | not there | nothing is drawn while nothing happens |
 | Dialogs | the first button is not marked before a key is pressed | "Cancel" is selected | a pad has no pointer |
-| Entering a text | Android's keyboard | the keyboard of Thimsy's Dual Screen plane, else a dialog for a real keyboard | — |
+| Entering a text | Android's keyboard | the keyboard of Thimsy's Dual Screen plane, else one in the dialog: the D-pad and A type, X deletes, Y is Shift, Start is OK; a real keyboard works too | not every device has a keyboard or a touch screen |
 | A saved password | shown as dots | the field starts empty | it is not handed to another program |
 | "Edit controls" | for touch only | with buttons too: L and R choose, the D-pad moves, X and Y change the size, Select hides; without a touch screen it has the two screens only | a pad has no pointer |
 | The toolbar of "Edit controls" | stays where it is dragged | goes to the lower end while a pad moves something that it covers | a pad cannot drag it |
@@ -82,6 +84,14 @@ Rules:
 | Progress of an achievement | never drawn: `raAchievementList` gives a hundred times the percent | drawn | a mistake of the app; the shared code gives what it gave |
 | Progress beside a save state | `onSaveState` deletes the file that it has just written | it stays, and goes with the state | a mistake of the app |
 | Sound of an unlock | a player of its own | mixed into the game's sound | a second sound device cannot be opened everywhere |
+
+## The touch pointer
+
+`src/input.c` moves it (`input_pen_...`), `play/pen.cpp` draws it, and `main.c` puts both together. It is on or off until the program ends, and every game starts without it. Its key (function 10 of the key map, `s_10`) is the right stick's button unless something else has that; the app does not read `s_10`. The key counts when it is let go of and was pressed alone, because Thimsy uses the sticks' buttons together.
+
+While it is on, the D-pad, the right stick and the A button (96, and Enter) are the pointer's, and the left stick and all other keys stay the game's. One press of the D-pad is one dot; held, it goes from 50 to 280 dots in a second. A touch lasts 50 ms at least. A finger on the display goes first. The pointer cannot leave the touch screen, whatever the layout, swap or turn. When one screen is shown alone, it is the touch screen for as long as the pointer is there; the settings do not change.
+
+A mouse moves the same pointer without turning it on, and it goes 4 seconds after the mouse rests. On an open screen the mouse is a finger. Nothing of this is called for a frame while there is no pointer, but the question whether there is one.
 
 Thimsy's Quick Menu reads the touch screen without taking it away from the program under it, and holds the program's next frame. So a touch reaches a screen only after a picture was shown since the finger went down, and when a frame has waited for 0.2 seconds everything that was touched until then is forgotten, for the screens, the touch controls and the DS's own screen. Keys stay: Escape is what the Quick Menu sends to open the menu here.
 

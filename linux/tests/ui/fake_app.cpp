@@ -83,6 +83,9 @@ void app_shortcut(int function, int pressed)
 }
 
 int app_fast_forward(void) { return 0; }
+int app_pen(void) { return fake.pen; }
+void app_set_pen(int on) { fake.pen = on != 0; note("pen " + std::to_string(on)); }
+WEAK int app_pen_place(float *, float *, int *) { return 0; }
 int app_has_touch(void) { return fake.touch; }
 
 // Where the settings put them; the test of the editor has its own.
@@ -153,12 +156,16 @@ WEAK int ra_counts(int *earned, int *total)
 static int layer_waits(void) { return -1; }
 static int controls_visible(void) { return fake.controls_layer; }
 static int pop_up_visible(void) { return fake.pop_up; }
+static int pen_visible(void) { return fake.pen_layer; }
+static void draw_pen(int width, int) { draw_text(static_cast<float>(width) / 2, 4, "pointer", 12, color::TEXT); }
 static void draw_controls(int, int height) { draw_text(4, static_cast<float>(height) / 2, "touch controls", 12, color::TEXT); }
 static void draw_pop_up(int, int) { draw_text(4, 4, "pop-up", 12, color::TEXT); }
 
 extern const layer_t play_layer WEAK;
 extern const layer_t ra_layer WEAK;
+extern const layer_t pen_layer WEAK;
 const layer_t play_layer = { controls_visible, draw_controls, nullptr, layer_waits };
+const layer_t pen_layer = { pen_visible, draw_pen, nullptr, layer_waits };
 const layer_t ra_layer = { pop_up_visible, draw_pop_up, nullptr, layer_waits };
 }
 

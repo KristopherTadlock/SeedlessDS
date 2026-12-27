@@ -25,7 +25,7 @@ from run_game import HOTKEYS, check, folder, keys, picture, settings  # noqa: E4
 BADGE, AVATAR, ICON = (40, 160, 255), (255, 90, 160), (90, 220, 90)
 # The ROM's block is at 0x300000 of the main memory: a key at 0x20, frames at 8.
 ACHIEVEMENTS = [(1, "Any Key", 5, "d0xX300020!=0xX300020"), (2, "Not Today", 10, "0xX300008=4294967295")]
-ACHIEVEMENTS_ROW = 6  # of the menu
+ACHIEVEMENTS_ROW = 7  # of the menu
 ABOVE = 119           # rows of the display over the game's picture
 GONE_SECONDS = 9      # the pop-ups of the start, or that of an unlock
 

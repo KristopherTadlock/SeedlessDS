@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Turns the app's strings.xml files into one C table.
 
-    strings_gen.py RES OUTPUT_FOLDER
+    strings_gen.py RES LINUX_RES OUTPUT_FOLDER
 
 RES has values/strings.xml (English) and values-zh/strings.xml, copied from the
-app without a change. The result is strings_table.h with a number for each
+app without a change. LINUX_RES has the same two files with the texts that only
+the Linux program has; their names begin with "linux_". The result is strings_table.h with a number for each
 string and strings_table.c with the texts. A text that Chinese lacks, such as
 one that is not to be translated, is the English one. Only Python's standard
 library is needed.
@@ -15,6 +16,7 @@ import sys
 import xml.etree.ElementTree as ElementTree
 
 LANGUAGES = ("values", "values-zh")
+OWN = "linux_"
 ESCAPES = {"n": "\n", "t": "\t", "'": "'", '"': '"', "\\": "\\", "@": "@", "?": "?"}
 
 
@@ -99,9 +101,19 @@ class Texts:
         return self.places[text]
 
 
-def generate(resources):
+def merged(resources, own, name):
+    app, linux = read(os.path.join(resources, name, "strings.xml")), read(os.path.join(own, name, "strings.xml"))
+    for kind in (0, 1):
+        for text in linux[kind]:
+            if not text.startswith(OWN) or text in app[kind]:
+                raise ValueError(f"{text} is not a name for a text of the Linux program")
+        app[kind].update(linux[kind])
+    return app
+
+
+def generate(resources, own):
     """(the header, the source)"""
-    english, chinese = (read(os.path.join(resources, name, "strings.xml")) for name in LANGUAGES)
+    english, chinese = (merged(resources, own, name) for name in LANGUAGES)
     for kind in (0, 1):
         for name, value in chinese[kind].items():
             if name not in english[kind]:
@@ -116,7 +128,7 @@ def generate(resources):
             for values in (english[0], chinese[0])]
     plural_rows = [[[texts.place(form) for form in values.get(name, forms)] for name, forms in english[1].items()]
                    for values in (english[1], chinese[1])]
-    made = "/* made by linux/tools/strings_gen.py from linux/res/v101: do not edit */\n"
+    made = "/* made by linux/tools/strings_gen.py from linux/res: do not edit */\n"
     header = (made + "#ifndef STRINGS_TABLE_H\n#define STRINGS_TABLE_H\n\n#include <stdint.h>\n\n"
               + "#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n"
               + "typedef enum {\n" + "".join(f"    STR_{name},\n" for name in english[0]) + "    STR_COUNT\n} string_id_t;\n\n"
@@ -136,13 +148,13 @@ def generate(resources):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4:
         print(__doc__, file=sys.stderr)
         return 2
-    header, source = generate(sys.argv[1])
-    os.makedirs(sys.argv[2], exist_ok=True)
+    header, source = generate(sys.argv[1], sys.argv[2])
+    os.makedirs(sys.argv[3], exist_ok=True)
     for name, text in (("strings_table.h", header), ("strings_table.c", source)):
-        with open(os.path.join(sys.argv[2], name), "w", encoding="utf-8", newline="\n") as file:
+        with open(os.path.join(sys.argv[3], name), "w", encoding="utf-8", newline="\n") as file:
             file.write(text)
     return 0
 

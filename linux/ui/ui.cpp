@@ -23,6 +23,8 @@
 static constexpr Uint32 REPEAT_AFTER_MS = 400, REPEAT_MS = 60, MESSAGE_MS = 2500;
 static constexpr int IDLE_FRAMES = 120; // a pop-up is soon followed by the next
 static constexpr float DRAG_DP = 8;
+static constexpr Uint32 MOUSE_MS = 4000;
+static constexpr SDL_FingerID MOUSE_FINGER = 0x6d6f757365; // an id that no touch screen has
 
 namespace {
 struct Ui {
@@ -47,6 +49,11 @@ struct Ui {
     // frame that waits for Thimsy's Quick Menu shows that the touch was for that.
     bool new_touch = false, new_tap = false;
     SDL_FingerID finger = 0;
+    struct {
+        bool placed, shown, down;
+        float x, y;
+        Uint32 until;
+    } mouse = {};
 
     std::string message;
     Uint32 message_until = 0;
@@ -91,6 +98,7 @@ void ui_push(ScreenPtr screen)
     if (first) {
         ui.stick.reset();
         ui.pointer = {};
+        ui.mouse = {};
         app_screens_opened();
     }
 }
@@ -201,32 +209,73 @@ static void turned(const SDL_TouchFingerEvent &event, float &x, float &y)
     }
 }
 
-static void touch(const SDL_TouchFingerEvent &event)
+// The place is one of the turned picture.
+static void touch(Uint32 type, SDL_FingerID finger, float x, float y)
 {
     Pointer &p = ui.pointer;
-    if (event.type == SDL_FINGERDOWN) {
+    if (type == SDL_FINGERDOWN) {
         if (p.down)
             return;
-        ui.finger = event.fingerId;
-        turned(event, p.x, p.y);
-        p.start_x = p.x;
-        p.start_y = p.y;
+        ui.finger = finger;
+        p.x = p.start_x = x;
+        p.y = p.start_y = y;
         p.down = true;
         p.dragging = false;
         ui.tap = ui.new_tap = false;
         ui.new_touch = true;
-    } else if (!p.down || event.fingerId != ui.finger) {
+    } else if (!p.down || finger != ui.finger) {
         return;
     } else {
-        turned(event, p.x, p.y);
+        p.x = x;
+        p.y = y;
         if (std::hypot(p.x - p.start_x, p.y - p.start_y) > dp(DRAG_DP))
             p.dragging = true;
-        if (event.type == SDL_FINGERUP) {
+        if (type == SDL_FINGERUP) {
             p.down = false;
             (ui.new_touch ? ui.new_tap : ui.tap) = !p.dragging;
         }
     }
     ui.dirty = true;
+}
+
+// Only how far it moves counts, as over the game, and to the right is to the
+// right of the picture as it is seen.
+static void mouse(const SDL_Event &event)
+{
+    const bool moves = event.type == SDL_MOUSEMOTION;
+    if ((moves ? event.motion.which : event.button.which) == SDL_TOUCH_MOUSEID
+        || (!moves && event.button.button != SDL_BUTTON_LEFT))
+        return;
+    int width, height;
+    app_window_size(&width, &height);
+    if (play_turn() % 180 != 0)
+        std::swap(width, height);
+    const float right = static_cast<float>(std::max(width - 1, 0)), low = static_cast<float>(std::max(height - 1, 0));
+    auto &m = ui.mouse;
+    if (!m.placed) {
+        m.placed = true;
+        m.x = right / 2;
+        m.y = low / 2;
+    }
+    if (moves) {
+        m.x = std::clamp(m.x + static_cast<float>(event.motion.xrel), 0.0f, right);
+        m.y = std::clamp(m.y + static_cast<float>(event.motion.yrel), 0.0f, low);
+    } else {
+        m.down = event.button.state == SDL_PRESSED;
+    }
+    m.shown = true;
+    m.until = SDL_GetTicks() + MOUSE_MS;
+    ui.dirty = true;
+    if (!moves || m.down)
+        touch(moves ? SDL_FINGERMOTION : m.down ? SDL_FINGERDOWN : SDL_FINGERUP, MOUSE_FINGER, m.x, m.y);
+}
+
+extern "C" int ui_mouse_place(float *x, float *y, int *pressed)
+{
+    *x = ui.mouse.x;
+    *y = ui.mouse.y;
+    *pressed = ui.mouse.down;
+    return ui.mouse.shown;
 }
 
 extern "C" void ui_forget_touch(void)
@@ -243,8 +292,16 @@ extern "C" int ui_event(const SDL_Event *event)
     switch (event->type) {
     case SDL_FINGERDOWN:
     case SDL_FINGERMOTION:
-    case SDL_FINGERUP:
-        touch(event->tfinger);
+    case SDL_FINGERUP: {
+        float x, y;
+        turned(event->tfinger, x, y);
+        touch(event->type, event->tfinger.fingerId, x, y);
+        return 1;
+    }
+    case SDL_MOUSEMOTION:
+    case SDL_MOUSEBUTTONDOWN:
+    case SDL_MOUSEBUTTONUP:
+        mouse(*event);
         return 1;
     case SDL_TEXTINPUT:
     case SDL_TEXTEDITING:
@@ -268,6 +325,14 @@ extern "C" int ui_next_ms(void)
             next = ms;
     };
     repeat_key();
+    if (ui.mouse.shown && !ui.mouse.down) {
+        if (passed(ui.mouse.until)) {
+            ui.mouse.shown = false;
+            ui.dirty = true;
+        } else {
+            sooner(until(ui.mouse.until));
+        }
+    }
     if (!ui.stack.empty()) {
         Running running;
         sooner(ui.stack.back()->next_ms());
@@ -437,7 +502,8 @@ extern "C" void ui_frame(int width, int height)
     bool open = !ui.stack.empty();
     bool play = play_layer.visible() && (!open || ui.stack.back()->see_through());
     bool ra = ra_layer.visible();
-    if (!open && !play && !ra) {
+    bool pen = pen_layer.visible();
+    if (!open && !play && !ra && !pen) {
         // the menu is over: at once; after a pop-up a little later
         if (ui.context && (ui.idle == 0 || --ui.idle == 0))
             stop_context();
@@ -473,6 +539,8 @@ extern "C" void ui_frame(int width, int height)
     draw_message();
     if (ra)
         ra_layer.draw(static_cast<int>(ui.width), static_cast<int>(ui.height));
+    if (pen)
+        pen_layer.draw(static_cast<int>(ui.width), static_cast<int>(ui.height));
     render(turn, w, h);
 }
 

@@ -243,6 +243,30 @@ static void test_keymap()
     map.clear_special(4);
     CHECK_EQUAL(map.key(6), NO_KEY);
     CHECK_EQUAL(map.special(4), NO_KEY);
+    // the touch pointer has the right stick's button until something else has it
+    CHECK_EQUAL(map.special(SPECIAL_PEN), PEN_CODE);
+    for (bool function : { false, true }) {
+        if (function)
+            map.set_special(5, PEN_CODE);
+        else
+            map.set_key(9, PEN_CODE);
+        CHECK_EQUAL(map.special(SPECIAL_PEN), NO_KEY);
+        CHECK(map.save());
+        config_load(&config, place.c_str(), "smoke");
+        CHECK_EQUAL(config.keys.special[SPECIAL_PEN], NO_KEY);
+        if (function)
+            map.clear_special(5);
+        else
+            map.clear_key(9);
+        CHECK_EQUAL(map.special(SPECIAL_PEN), PEN_CODE);
+    }
+    map.set_special(SPECIAL_PEN, 106);
+    CHECK_EQUAL(map.special(SPECIAL_PEN), 106);
+    map.clear_special(SPECIAL_PEN); // and none when the player wants none
+    CHECK(map.save());
+    config_load(&config, place.c_str(), "smoke");
+    CHECK_EQUAL(map.special(SPECIAL_PEN), NO_KEY);
+    CHECK_EQUAL(config.keys.special[SPECIAL_PEN], NO_KEY);
     map.set_profile(0);
     CHECK_EQUAL(map.key(4), 97);
     CHECK_EQUAL(map.key(6), 99);

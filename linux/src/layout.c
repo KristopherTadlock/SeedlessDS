@@ -69,10 +69,10 @@ int layout_turn(const settings_t *settings, int width, int height)
 }
 
 /* A point of the picture, which is `width` wide, to the window and back. */
-static void to_window(int turn, float width, float height, float *x, float *y)
+void layout_to_window(const screens_t *screens, float *x, float *y)
 {
-    const float px = *x, py = *y;
-    switch (turn) {
+    const float width = screens->width, height = screens->height, px = *x, py = *y;
+    switch (screens->turn) {
     case 90: *x = height - py; *y = px; break;
     case 180: *x = width - px; *y = height - py; break;
     case 270: *x = py; *y = width - px; break;
@@ -144,6 +144,11 @@ void layout_screens(const settings_t *settings, const nudge_t *top, const nudge_
     screens->bottom = move(settings->swap_screens ? first : second, w, h, bottom);
 }
 
+void layout_show_touch(settings_t *settings)
+{
+    settings->single_bottom = !settings->swap_screens;
+}
+
 int layout_same(const settings_t *a, const settings_t *b)
 {
     return a->integer_scale == b->integer_scale && a->dual_screen_preset == b->dual_screen_preset
@@ -157,7 +162,7 @@ static void quad(const screens_t *screens, const rect_t *r, float width, float h
     static const int corners[6][2] = { { 0, 0 }, { 0, 1 }, { 1, 1 }, { 0, 0 }, { 1, 1 }, { 1, 0 } };
     for (int i = 0; i < 6; i++) {
         float x = r->x + (corners[i][0] ? r->w : 0), y = r->y + (corners[i][1] ? r->h : 0);
-        to_window(screens->turn, screens->width, screens->height, &x, &y);
+        layout_to_window(screens, &x, &y);
         out[i * 2] = x / width * 2 - 1;
         out[i * 2 + 1] = 1 - y / height * 2;
     }
@@ -181,5 +186,16 @@ int layout_touch(const screens_t *screens, float x, float y, int *touch_x, int *
         return 0;
     *touch_x = (int)(x * 255);
     *touch_y = (int)(y * 191);
+    return 1;
+}
+
+int layout_from_touch(const screens_t *screens, float touch_x, float touch_y, float *x, float *y)
+{
+    const rect_t *r = &screens->bottom;
+    if (r->w <= 0 || r->h <= 0)
+        return 0;
+    /* the middle of the dot */
+    *x = r->x + (touch_x + 0.5f) / DS_WIDTH * r->w;
+    *y = r->y + (touch_y + 0.5f) / DS_HEIGHT * r->h;
     return 1;
 }

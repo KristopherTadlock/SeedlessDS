@@ -42,10 +42,13 @@ set(DATA "${CMAKE_INSTALL_DATADIR}/seedlessds")
 
 set(GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/res/v101")
+set(LINUX_STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/res/linux")
 add_custom_command(
     OUTPUT "${GENERATED}/strings_table.c" "${GENERATED}/strings_table.h"
-    COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/strings_gen.py" "${STRINGS}" "${GENERATED}"
+    COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/strings_gen.py"
+        "${STRINGS}" "${LINUX_STRINGS}" "${GENERATED}"
     DEPENDS tools/strings_gen.py "${STRINGS}/values/strings.xml" "${STRINGS}/values-zh/strings.xml"
+        "${LINUX_STRINGS}/values/strings.xml" "${LINUX_STRINGS}/values-zh/strings.xml"
     COMMENT "Making the string table" VERBATIM)
 set(FONTS)
 foreach(font manrope-500 manrope-700 space_grotesk-600)

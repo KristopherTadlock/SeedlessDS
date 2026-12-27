@@ -310,6 +310,13 @@ void draw_icon(Icon which, float x, float y, float size_dp, ImU32 color)
         stroke({ { 6, 6 }, { 18, 18 } });
         stroke({ { 18, 6 }, { 6, 18 } });
         break;
+    case Icon::POINTER:
+        list->AddTriangleFilled(at(6, 3), at(6, 20), at(10.4f, 15.8f), color);
+        list->AddTriangleFilled(at(6, 3), at(10.4f, 15.8f), at(18.2f, 15), color);
+        break;
+    case Icon::SHIFT:
+        stroke({ { 12, 4 }, { 20, 12 }, { 15.5f, 12 }, { 15.5f, 19 }, { 8.5f, 19 }, { 8.5f, 12 }, { 4, 12 } }, true);
+        break;
     }
 }
 

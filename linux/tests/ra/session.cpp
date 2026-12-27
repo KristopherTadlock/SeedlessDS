@@ -405,7 +405,7 @@ static void test_start_and_unlock()
     ram[0x10] = 1;
     WAIT(on_screen(unlocked_line(5)));
     CHECK(on_screen("First Key") && on_screen("Press a key"));
-    CHECK_EQUAL(sounds, 1);
+    WAIT(sounds == 1); // it is made after the message was given
     CHECK(!texts_overlap());
     WAIT(fake_server::unlocked(1));
     CHECK_EQUAL(fake_server::asked("r=awardachievement"), 1);

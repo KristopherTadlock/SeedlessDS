@@ -51,7 +51,7 @@ def play(case, number):
             keys("Escape")
             check(game.wait_for(lambda: game.log().count("seedlessds: menu") == count, 3), f"{name}: open")
             time.sleep(0.3)
-            keys(*["Left"] * 16, "Right", "Return", "Escape", "Escape")  # the settings too
+            keys(*["Left"] * 20, "Right", "Right", "Return", "Escape", "Escape")  # the settings too
             check(game.wait_for(lambda: game.log().count("seedlessds: game\n") == count, 3), f"{name}: closed")
             time.sleep(0.3)
         time.sleep(3)

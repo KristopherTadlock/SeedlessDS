@@ -34,7 +34,20 @@ std::string KeyMap::key_name(int ds_key) const { return name_of(profile(), 'k', 
 std::string KeyMap::special_name(int function) const { return name_of(profile(), 's', function); }
 
 int KeyMap::key(int ds_key) const { return file_.get_int(key_name(ds_key), defaults[ds_key]); }
-int KeyMap::special(int function) const { return file_.get_int(special_name(function), NO_KEY); }
+
+int KeyMap::special(int function) const
+{
+    if (function != SPECIAL_PEN || file_.get_int(special_name(function), 0) != 0)
+        return file_.get_int(special_name(function), NO_KEY);
+    // the pointer has a key by default, as long as nothing else has it
+    for (int key = 0; key < DS_KEYS; key++)
+        if (this->key(key) == PEN_CODE)
+            return NO_KEY;
+    for (int other = 1; other < SPECIAL_PEN; other++)
+        if (special(other) == PEN_CODE)
+            return NO_KEY;
+    return PEN_CODE;
+}
 
 void KeyMap::set_key(int ds_key, int code)
 {
@@ -64,7 +77,13 @@ void KeyMap::set_special(int function, int code)
     file_.put_int(special_name(function), code);
 }
 
-void KeyMap::clear_special(int function) { file_.remove(special_name(function)); }
+void KeyMap::clear_special(int function)
+{
+    if (function == SPECIAL_PEN)
+        file_.put_int(special_name(function), NO_KEY);
+    else
+        file_.remove(special_name(function));
+}
 
 std::string KeyMap::device(int profile) const
 {

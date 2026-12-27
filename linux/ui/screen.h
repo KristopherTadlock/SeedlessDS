@@ -53,8 +53,8 @@ void ui_confirm(const std::string &title, const std::string &text, const std::st
                 std::function<void()> on_yes);
 void ui_choice(const std::string &title, const std::vector<std::string> &options, int selected,
                std::function<void(int)> on_choice);
-// With the keyboard of Thimsy's Dual Screen plane where it is there, else a
-// dialog for a real keyboard. The limit is in UTF-16 units, as in the app.
+// With the keyboard of Thimsy's Dual Screen plane where it is there, else with
+// one in the dialog. Both take the pad. The limit is in UTF-16 units, as in the app.
 void ui_enter_text(const std::string &title, const std::string &text, int max_units, bool masked,
                    std::function<void(const std::string &)> on_text);
 

@@ -231,13 +231,22 @@ void test_key_map()
     CHECK(has(trf(STR_keymap_press_the_physical_button_for, tr(STR_common_fast_forward))));
     press(KEY_GUIDE);
     CHECK_EQUAL(key_map().special(1), KEY_GUIDE);
-    press_times(KEY_DOWN, 20);
+    press_times(KEY_DOWN, 8);
     press(KEY_A);
     CHECK(has(trf(STR_keymap_press_the_physical_button_for, tr(STR_common_turbo_rapid_fire))));
     press(105);
     CHECK_EQUAL(key_map().special(9), 105);
     press(KEY_Y);
     CHECK(key_map().special(9) < 0);
+    // the touch pointer comes with a key, which can go and be another
+    press(KEY_DOWN);
+    CHECK(on_screen(tr(STR_linux_touch_pointer)) && on_screen("BUTTON_THUMBR"));
+    press(KEY_Y);
+    CHECK_EQUAL(key_map().special(10), NO_KEY);
+    press(KEY_A);
+    CHECK(has(trf(STR_keymap_press_the_physical_button_for, tr(STR_linux_touch_pointer))));
+    press(106);
+    CHECK_EQUAL(key_map().special(10), 106);
 
     // another profile has its own keys and a name
     press_times(KEY_UP, 40);

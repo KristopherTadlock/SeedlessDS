@@ -90,6 +90,14 @@ void app_screens_closed(void);
 void app_shortcut(int function, int pressed);
 int app_fast_forward(void);
 
+/* The touch pointer for devices without a touch screen. While it is on the
+ * D-pad moves it, and a DS screen that is shown alone is the touch screen. */
+int app_pen(void);
+void app_set_pen(int on);
+/* Where it is, or the mouse on an open screen, in pixels of the turned picture.
+ * Returns 0 while there is nothing to be seen. */
+int app_pen_place(float *x, float *y, int *pressed);
+
 /* --- the display --- */
 
 int app_has_touch(void);        /* a touch screen is there */

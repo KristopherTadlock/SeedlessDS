@@ -1,6 +1,7 @@
 /* Tests of the settings, input, saves and data files: units FOLDER
  * The folder is emptied first. */
 #include <fcntl.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -366,6 +367,18 @@ static void test_keymap(void)
     CHECK_NUMBER(map.ds[6], 100);
     CHECK_NUMBER(map.ds[7], 99);
     CHECK_NUMBER(map.special[4], 107);
+    CHECK_NUMBER(map.special[SPECIAL_PEN], -1); /* its own key has something to do */
+
+    /* the touch pointer has a key without being told, until the player says otherwise */
+    read_keymap(&map, "<map></map>");
+    CHECK_NUMBER(map.special[SPECIAL_PEN], 107);
+    read_keymap(&map, "<map><int name=\"_KeyMapVer\" value=\"2\" /><int name=\"k_8\" value=\"107\" /></map>");
+    CHECK_NUMBER(map.ds[8], 107);
+    CHECK_NUMBER(map.special[SPECIAL_PEN], -1);
+    read_keymap(&map, "<map><int name=\"s_10\" value=\"-1\" /></map>");
+    CHECK_NUMBER(map.special[SPECIAL_PEN], -1);
+    read_keymap(&map, "<map><int name=\"s_10\" value=\"106\" /></map>");
+    CHECK_NUMBER(map.special[SPECIAL_PEN], 106);
 }
 
 static int specials[SPECIAL_KEYS * 2];
@@ -791,6 +804,443 @@ static void test_capture(void)
     input_close(&input);
 }
 
+/* --- the touch pointer --- */
+
+static uint32_t clock_now;  /* the test's own time */
+
+/* `ms` pass, in the steps of the main loop. Returns how often something changed. */
+static int pen_run(int ms)
+{
+    int changes = 0;
+    for (; ms > 0; ms -= 4)
+        changes += input_pen_step(&input, clock_now += 4);
+    return changes;
+}
+
+static nds_input_t pen_state(void)
+{
+    nds_input_t state;
+    input_state(&input, &state);
+    return state;
+}
+
+static void check_pen(int line, float x, float y)
+{
+    if (fabsf(input.pen.x - x) > 0.6f || fabsf(input.pen.y - y) > 0.6f) {
+        fprintf(stderr, "FAILED: line %d: the pointer is at %f %f, wanted %f %f\n", line, input.pen.x, input.pen.y, x, y);
+        failures++;
+    }
+}
+#define CHECK_PEN(x, y) check_pen(__LINE__, x, y)
+
+static void pad_button(SDL_Joystick *pad, int button, int pressed)
+{
+    SDL_JoystickSetVirtualButton(pad, button, (Uint8)pressed);
+    keys_now();
+}
+
+static void mouse(const screens_t *where, Uint32 type, int x, int y, Uint32 which)
+{
+    SDL_Event event = { .type = type };
+    if (type == SDL_MOUSEMOTION) {
+        event.motion.which = which;
+        event.motion.xrel = x;
+        event.motion.yrel = y;
+    } else {
+        event.button.which = which;
+        event.button.button = (Uint8)x;
+        event.button.state = type == SDL_MOUSEBUTTONDOWN ? SDL_PRESSED : SDL_RELEASED;
+    }
+    input_event(&input, &event, where, 640, 480);
+}
+
+static void test_pen(void)
+{
+    enum { PAD_UP = SDL_CONTROLLER_BUTTON_DPAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT };
+    keymap_t map;
+    prefs_t none = { 0 };
+
+    keymap_read(&map, &none);
+    memset(specials, 0, sizeof specials);
+    clock_now = 0xffffff00;     /* the clock goes over its end on the way */
+    int device = attach_pad();
+    SDL_Joystick *pad = SDL_JoystickOpen(device);
+    rest(pad);
+    input_init(&input, &map, 1, on_special, specials);
+    input_open_pads(&input);
+    keys_now();
+    CHECK(!input_pen_shown(&input));
+
+    /* its key, which presses nothing else, as it goes up */
+    pad_button(pad, SDL_CONTROLLER_BUTTON_RIGHTSTICK, 1);
+    CHECK_NUMBER(specials[SPECIAL_PEN * 2], 0);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_RIGHTSTICK, 0);
+    CHECK_NUMBER(specials[SPECIAL_PEN * 2], 1);
+    /* not when it was part of a hotkey of Thimsy, whichever came first */
+    for (int with = 0; with < 3; with++) {
+        static const int others[] = { SDL_CONTROLLER_BUTTON_LEFTSTICK, SDL_CONTROLLER_BUTTON_BACK,
+                                      SDL_CONTROLLER_BUTTON_GUIDE };
+        for (int first = 0; first < 2; first++) {
+            pad_button(pad, first ? SDL_CONTROLLER_BUTTON_RIGHTSTICK : others[with], 1);
+            pad_button(pad, first ? others[with] : SDL_CONTROLLER_BUTTON_RIGHTSTICK, 1);
+            pad_button(pad, SDL_CONTROLLER_BUTTON_RIGHTSTICK, 0);
+            pad_button(pad, others[with], 0);
+            SDL_Delay(300);     /* SDL holds the Guide button for a moment */
+            keys_now();
+        }
+    }
+    CHECK_NUMBER(specials[SPECIAL_PEN * 2], 1);
+    /* but with the D-pad and a button of the game held */
+    pad_button(pad, SDL_CONTROLLER_BUTTON_DPAD_UP, 1);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER, 1);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_RIGHTSTICK, 1);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_RIGHTSTICK, 0);
+    CHECK_NUMBER(specials[SPECIAL_PEN * 2], 2);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER, 0);
+
+    /* The direction that is held as it comes is let go of and moves nothing. */
+    CHECK_NUMBER(keys_now(), 1 << 0);
+    input_pen(&input, 1);
+    CHECK(input_pen_shown(&input));
+    CHECK_NUMBER(keys_now(), 0);
+    pen_run(400);
+    CHECK_PEN(127, 95);
+    pad_button(pad, PAD_UP, 0);
+
+    /* a press is one dot, however short */
+    pad_button(pad, PAD_RIGHT, 1);
+    pad_button(pad, PAD_RIGHT, 0);
+    CHECK_NUMBER(pen_run(4), 1);
+    CHECK(input.pen.x == 128 && input.pen.y == 95);
+    CHECK_NUMBER(pen_run(200), 0);
+    pad_button(pad, PAD_UP, 1);
+    pen_run(100);
+    CHECK(input.pen.x == 128 && input.pen.y == 94);
+    pad_button(pad, PAD_UP, 0);
+    pen_run(4);
+
+    /* held it gets faster: slow at first, over the whole width in 1.5 seconds */
+    pad_button(pad, PAD_LEFT, 1);
+    pen_run(200);
+    CHECK(input.pen.x < 126 && input.pen.x > 121);
+    pad_button(pad, PAD_LEFT, 0);
+    pen_run(4);
+    pad_button(pad, PAD_LEFT, 1);
+    pen_run(1200);
+    CHECK_PEN(0, 94);           /* and stops at the edge */
+    pad_button(pad, PAD_LEFT, 0);
+    pad_button(pad, PAD_RIGHT, 1);
+    pen_run(1500);
+    CHECK_PEN(255, 94);
+    pad_button(pad, PAD_DOWN, 1);
+    pen_run(1200);
+    CHECK_PEN(255, 191);
+    pad_button(pad, PAD_DOWN, 0);
+    pad_button(pad, PAD_RIGHT, 0);
+    CHECK_NUMBER(keys_now(), 0);
+    pen_run(4);
+
+    /* a long wait between two steps is no long way */
+    pad_button(pad, PAD_UP, 1);
+    pen_run(4);
+    clock_now += 30000;
+    pen_run(4);
+    CHECK(input.pen.y > 185);
+    pad_button(pad, PAD_UP, 0);
+
+    /* the button touches: a short press for some frames, a long one while it is held */
+    input.pen.x = 100, input.pen.y = 50;
+    pad_button(pad, SDL_CONTROLLER_BUTTON_A, 1);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_A, 0);
+    CHECK_NUMBER(pen_run(4), 1);
+    nds_input_t state = pen_state();
+    CHECK(state.touch_down && state.touch_x == 100 && state.touch_y == 50 && state.keys == 0);
+    pen_run(40);
+    CHECK(pen_state().touch_down);
+    pen_run(16);
+    CHECK(!pen_state().touch_down);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_A, 1);
+    pen_run(2000);
+    CHECK(pen_state().touch_down);
+    pad_button(pad, PAD_RIGHT, 1);  /* a drag */
+    pen_run(500);
+    state = pen_state();
+    CHECK(state.touch_down && state.touch_x > 120 && state.keys == 0);
+    pad_button(pad, PAD_RIGHT, 0);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_A, 0);
+    pen_run(8);
+    CHECK(!pen_state().touch_down);
+
+    /* the rest of the pad is the game's: all other buttons and the left stick */
+    pad_button(pad, SDL_CONTROLLER_BUTTON_B, 1);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_START, 1);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_LEFTX, 32767);
+    CHECK_NUMBER(keys_now(), 1 << 5 | 1 << 10 | 1 << 3);
+    const float still = input.pen.x;
+    pen_run(300);
+    CHECK(input.pen.x == still);
+    rest(pad);
+    keys_now();
+
+    /* the right stick: nothing near the middle, slow, fast */
+    input.pen.x = input.pen.y = 100;
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_RIGHTX, 5000);
+    keys_now();
+    pen_run(300);
+    CHECK(input.pen.x == 100);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_RIGHTX, 16000);
+    keys_now();
+    pen_run(100);
+    const float slow = input.pen.x - 100;
+    CHECK(slow > 1 && slow < 12);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_RIGHTX, 0);
+    SDL_JoystickSetVirtualAxis(pad, SDL_CONTROLLER_AXIS_RIGHTY, -32767);
+    keys_now();
+    pen_run(100);
+    CHECK_PEN(100 + slow, 58);
+    rest(pad);
+    keys_now();
+
+    /* a finger goes first, and they do not disturb each other */
+    pad_button(pad, SDL_CONTROLLER_BUTTON_A, 1);
+    pen_run(4);
+    finger(SDL_FINGERDOWN, 1, 480, 360);
+    state = pen_state();
+    CHECK(state.touch_down && state.touch_x == 127 && state.touch_y == 95);
+    finger(SDL_FINGERUP, 1, 480, 360);
+    CHECK(pen_state().touch_down && pen_state().touch_x != 127);
+    /* one that rests beside the touch screen takes nothing from it */
+    finger(SDL_FINGERDOWN, 1, 100, 100);
+    CHECK(pen_state().touch_down && pen_state().touch_x != 127);
+    finger(SDL_FINGERMOTION, 1, 480, 360);
+    CHECK_NUMBER(pen_state().touch_x, 127);
+    finger(SDL_FINGERUP, 1, 480, 360);
+
+    /* A screen opens over it: nothing moves, and nothing is held afterwards. */
+    input_capture(&input, 1);
+    CHECK(!pen_state().touch_down);
+    pad_button(pad, PAD_RIGHT, 1);
+    const float before = input.pen.x;
+    pen_run(300);
+    CHECK(input.pen.x == before);
+    input_capture(&input, 0);
+    CHECK(input_pen_shown(&input));
+    pen_run(300);
+    CHECK(input.pen.x == before && !pen_state().touch_down);
+    rest(pad);
+    keys_now();
+
+    /* off: what is held stays quiet until it is pressed again */
+    pad_button(pad, SDL_CONTROLLER_BUTTON_A, 1);
+    pen_run(4);
+    input_pen(&input, 0);
+    CHECK(!input_pen_shown(&input) && !pen_state().touch_down);
+    CHECK_NUMBER(keys_now(), 0);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_A, 0);
+    SDL_JoystickSetVirtualButton(pad, SDL_CONTROLLER_BUTTON_A, 1);
+    CHECK_NUMBER(keys_now(), 1 << 4);
+    rest(pad);
+    CHECK_NUMBER(keys_now(), 0);
+    input_close(&input);
+    SDL_JoystickClose(pad);
+    SDL_JoystickDetachVirtual(0);
+
+    /* a keyboard, without a pad */
+    input_init(&input, &map, 1, on_special, specials);
+    key(SDL_SCANCODE_LEFT, 1, 0);
+    CHECK_NUMBER(held_keys(), 1 << 2);
+    input_pen(&input, 1);
+    CHECK_NUMBER(held_keys(), 0);
+    key(SDL_SCANCODE_LEFT, 0, 0);
+    key(SDL_SCANCODE_DOWN, 1, 0);
+    key(SDL_SCANCODE_RETURN, 1, 0);
+    pen_run(8);
+    CHECK_PEN(127, 96);
+    CHECK_NUMBER(held_keys(), 1u << 31);
+    key(SDL_SCANCODE_DOWN, 0, 0);
+    key(SDL_SCANCODE_RETURN, 0, 0);
+    pen_run(60);
+    CHECK_NUMBER(held_keys(), 0);
+    input_close(&input);
+}
+
+/* What is held while the pointer comes or goes, with a key map of the player's
+ * own: nothing stays pressed, and nothing runs that was pressed for something
+ * else. */
+static void test_pen_held(void)
+{
+    keymap_t map;
+    prefs_t none = { 0 };
+
+    keymap_read(&map, &none);
+    map.ds[2] = -1;
+    map.ds[4] = 66;                             /* A is Enter, */
+    map.ds[8] = 21;                             /* L the left arrow, */
+    map.special[SPECIAL_MICROPHONE_NOISE] = 96; /* and the pad's A makes the noise */
+    memset(specials, 0, sizeof specials);
+    clock_now = 5000;
+    int device = attach_pad();
+    SDL_Joystick *pad = SDL_JoystickOpen(device);
+    rest(pad);
+    input_init(&input, &map, 1, on_special, specials);
+    input_open_pads(&input);
+    keys_now();
+    key(SDL_SCANCODE_RETURN, 1, 0);
+    key(SDL_SCANCODE_LEFT, 1, 0);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_A, 1);
+    CHECK_NUMBER(held_keys(), 1 << 4 | 1 << 8);
+    CHECK_NUMBER(specials[SPECIAL_MICROPHONE_NOISE * 2 + 1], 1);
+    CHECK_NUMBER(specials[SPECIAL_MICROPHONE_NOISE * 2], 0);
+    input_pen(&input, 1);
+    CHECK_NUMBER(specials[SPECIAL_MICROPHONE_NOISE * 2], 1);
+    pen_run(300);
+    CHECK_NUMBER(held_keys(), 0);
+    CHECK_PEN(127, 95);
+    key(SDL_SCANCODE_RETURN, 0, 0);
+    key(SDL_SCANCODE_LEFT, 0, 0);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_A, 0);
+    input_pen(&input, 0);
+    CHECK_NUMBER(held_keys(), 0);
+    CHECK_NUMBER(specials[SPECIAL_MICROPHONE_NOISE * 2 + 1], 1);
+
+    /* a key that has a function, pressed for the pointer and let go of after it */
+    map.ds[4] = -1;
+    map.special[SPECIAL_QUICK_LOAD] = 66;
+    input_pen(&input, 1);
+    key(SDL_SCANCODE_RETURN, 1, 0);
+    pen_run(8);
+    CHECK_NUMBER(held_keys(), 1u << 31);
+    input_pen(&input, 0);
+    key(SDL_SCANCODE_RETURN, 0, 0);
+    CHECK_NUMBER(held_keys(), 0);
+    CHECK_NUMBER(specials[SPECIAL_QUICK_LOAD * 2], 0);
+    key(SDL_SCANCODE_RETURN, 1, 0);
+    key(SDL_SCANCODE_RETURN, 0, 0);
+    CHECK_NUMBER(specials[SPECIAL_QUICK_LOAD * 2], 1);
+
+    /* a pad that goes while it touches */
+    input_pen(&input, 1);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_A, 1);
+    pad_button(pad, SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 1);
+    pen_run(300);
+    CHECK_NUMBER(held_keys(), 1u << 31);
+    SDL_JoystickClose(pad);
+    SDL_JoystickDetachVirtual(0);
+    keys_now();
+    pen_run(8);
+    const float still = input.pen.x;
+    pen_run(300);
+    CHECK(input.pen.x == still);
+    CHECK_NUMBER(held_keys(), 0);
+    input_close(&input);
+}
+
+/* A mouse, which Thimsy's Mouse Mode makes of a pad. */
+static void test_pen_mouse(void)
+{
+    keymap_t map;
+    prefs_t none = { 0 };
+    screens_t turned = screens;
+
+    keymap_read(&map, &none);
+    input_init(&input, &map, 1, on_special, specials);
+    clock_now = 1000;
+    mouse(&screens, SDL_MOUSEMOTION, 40, 0, SDL_TOUCH_MOUSEID); /* what SDL makes of a finger */
+    CHECK(!input_pen_shown(&input));
+    /* 320 pixels are 256 dots, 240 are 192 */
+    mouse(&screens, SDL_MOUSEMOTION, 50, -25, 0);
+    CHECK(input_pen_shown(&input) && !input.pen.on);
+    CHECK_NUMBER(pen_run(4), 0);        /* the event said so already */
+    CHECK_PEN(167, 75);
+    /* the D-pad stays the game's */
+    key(SDL_SCANCODE_LEFT, 1, 0);
+    CHECK_NUMBER(held_keys(), 1 << 2);
+    key(SDL_SCANCODE_LEFT, 0, 0);
+    /* a press, a drag and the end */
+    mouse(&screens, SDL_MOUSEBUTTONDOWN, SDL_BUTTON_RIGHT, 0, 0);
+    pen_run(4);
+    CHECK_NUMBER(held_keys(), 0);
+    mouse(&screens, SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT, 0, 0);
+    pen_run(6000);
+    CHECK(input_pen_shown(&input));     /* also when it rests */
+    CHECK_NUMBER(held_keys(), 1u << 31);
+    mouse(&screens, SDL_MOUSEMOTION, 1000, 1000, 0);
+    pen_run(4);
+    CHECK(pen_state().touch_x == 255 && pen_state().touch_y == 191);
+    mouse(&screens, SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT, 0, 0);
+    pen_run(8);
+    CHECK_NUMBER(held_keys(), 0);
+    /* it goes when the mouse rests */
+    pen_run(3900);
+    CHECK(input_pen_shown(&input));
+    CHECK_NUMBER(pen_run(200), 1);
+    CHECK(!input_pen_shown(&input));
+    /* in a turned picture it moves as the picture is seen, and without a touch screen nowhere */
+    turned.turn = 90;
+    input.pen.x = input.pen.y = 100;
+    mouse(&turned, SDL_MOUSEMOTION, 5, 0, 0);
+    CHECK_PEN(104, 100);
+    turned.bottom.w = turned.bottom.h = 0;
+    mouse(&turned, SDL_MOUSEMOTION, 5, 0, 0);
+    CHECK_PEN(104, 100);
+    CHECK(input_pen_shown(&input));     /* so that the screen is shown */
+    /* a menu has the mouse for itself */
+    input_capture(&input, 1);
+    CHECK(!input_pen_shown(&input));
+    mouse(&screens, SDL_MOUSEMOTION, 50, 0, 0);
+    CHECK(!input_pen_shown(&input));
+    input_capture(&input, 0);
+    input_close(&input);
+}
+
+/* In every layout the touch screen is there, and the place that is drawn is the
+ * one that is touched. */
+static void test_pen_layouts(void)
+{
+    static const int windows[][2] = { { 640, 480 }, { 480, 640 }, { 720, 720 }, { 1920, 1080 } };
+    static const nudge_t places[] = { { 1, 0, 0 }, { 1.5f, 0.1f, -0.1f } };
+    static const int dots[][2] = { { 0, 0 }, { 255, 0 }, { 128, 96 }, { 0, 191 }, { 255, 191 }, { 31, 150 } };
+    int turns = 0;
+
+    for (int n = 0; n < 5 * 2 * 2 * 2 * 3 * 3 * 4 * 2; n++) {
+        settings_t settings;
+        screens_t shown;
+        int left = n;
+        settings_defaults(&settings);
+        settings.layout = left % 5, left /= 5;
+        settings.single_screen = left % 2, left /= 2;
+        settings.single_bottom = left % 2, left /= 2;
+        settings.swap_screens = left % 2, left /= 2;
+        settings.dual_screen_preset = left % 3, left /= 3;
+        settings.rotation_mode = left % 3, left /= 3;
+        const int width = windows[left % 4][0], height = windows[left % 4][1];
+        const nudge_t *place = &places[left / 4];
+        layout_show_touch(&settings);
+        layout_screens(&settings, place, place, width, height, &shown);
+        turns |= 1 << shown.turn / 90;
+        for (size_t i = 0; i < sizeof dots / sizeof *dots; i++) {
+            float x = -1, y = -1;
+            int touch_x = -9, touch_y = -9;
+            CHECK(layout_from_touch(&shown, (float)dots[i][0], (float)dots[i][1], &x, &y));
+            layout_to_window(&shown, &x, &y);
+            if (place == &places[0])
+                CHECK(x > 0 && x < (float)width && y > 0 && y < (float)height);
+            CHECK(layout_touch(&shown, x, y, &touch_x, &touch_y));
+            CHECK(abs(touch_x - dots[i][0]) <= 1 && abs(touch_y - dots[i][1]) <= 1);
+        }
+    }
+    CHECK((turns & ~1) != 0);
+
+    settings_t settings;
+    screens_t shown;
+    float x, y;
+    settings_defaults(&settings);
+    settings.dual_screen_preset = 0;
+    settings.single_screen = 1;
+    layout_screens(&settings, places, places, 640, 480, &shown);
+    CHECK(!layout_from_touch(&shown, 1, 1, &x, &y));    /* the top one alone */
+}
+
 /* --- saves --- */
 
 static int marked_mount(const char *folder)
@@ -1055,6 +1505,10 @@ int main(int argc, char **argv)
     test_pads();
     test_keys_and_touch();
     test_capture();
+    test_pen();
+    test_pen_held();
+    test_pen_mouse();
+    test_pen_layouts();
     test_saves();
     test_assets();
     SDL_Quit();

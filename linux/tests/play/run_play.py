@@ -24,7 +24,7 @@ WIDTH, HEIGHT = base.WIDTH, base.HEIGHT
 KEYMAP = [("s_4", "int", 137), ("s_5", "int", 138), ("s_6", "int", 135), ("s_8", "int", 139), ("_KeyMapVer", "int", 2)]
 # KEYINPUT of the DS
 A, B, SELECT, START, RIGHT, LEFT, UP, DOWN, R, L = (1 << i for i in range(10))
-EDIT_CONTROLS, PRESETS = 6, 8  # the rows of the menu without the one for touch screens
+EDIT_CONTROLS, PRESETS = 7, 9  # the rows of the menu without the one for touch screens
 
 
 def start(name, config, layout=None, touch=False, env=None):

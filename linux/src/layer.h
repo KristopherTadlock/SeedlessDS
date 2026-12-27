@@ -26,6 +26,7 @@ typedef struct {
 
 extern const layer_t play_layer;    /* play/ */
 extern const layer_t ra_layer;      /* ra/ */
+extern const layer_t pen_layer;     /* play/pen.cpp, over everything else */
 
 #ifdef __cplusplus
 }

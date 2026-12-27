@@ -14,7 +14,7 @@ add_test(NAME layout COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR
     $<TARGET_FILE:seedless_layout> "${CMAKE_CURRENT_SOURCE_DIR}/seedless_layout_golden.json")
 
 add_test(NAME tools COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR}/tools_test.py" "${APP}/res/font"
-    "${STRINGS}")
+    "${STRINGS}" "${LINUX_STRINGS}")
 
 add_executable(seedless_models ui/models.cpp ui/no_ui.c)
 target_link_libraries(seedless_models PRIVATE seedless_parts)

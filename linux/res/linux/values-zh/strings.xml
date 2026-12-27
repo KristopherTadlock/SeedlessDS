@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="linux_touch_pointer">触摸指针</string>
+    <string name="linux_on">开</string>
+    <string name="linux_off">关</string>
+    <string name="linux_pointer_hint">方向键：移动。下方按键：触摸，按住可拖动。可在游戏菜单中关闭。</string>
+    <string name="linux_space">空格</string>
+</resources>

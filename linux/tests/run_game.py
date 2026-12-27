@@ -486,7 +486,7 @@ def test_menu():
     time.sleep(2)
     share = (processor_time(game) - used) / (time.monotonic() - began)
     check(share < 0.1, f"menu: it takes no processor time while nothing happens ({share:.1%})")
-    keys("Right")
+    keys("Right", "Right")
     time.sleep(0.3)
     moved = picture("menu-2-moved")
     same = share_same(menu, moved)

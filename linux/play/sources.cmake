@@ -5,6 +5,7 @@
 set(SEEDLESS_PLAY_SOURCES
     controls.cpp
     edit_controls.cpp
+    pen.cpp
     play.cpp
     presets.cpp)
 set(SEEDLESS_PLAY_LIBRARIES)

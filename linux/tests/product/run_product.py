@@ -33,8 +33,8 @@ ACHIEVEMENTS = [(1, "Any Key", 5, "d0xX300020!=0xX300020"), (2, "Not Today", 10,
 CHINESE = {"LANG": "zh_CN.UTF-8", "LC_ALL": "", "LC_MESSAGES": ""}
 
 VIDEO, SCREENS, CONTROLS, PAD, AUDIO, SYSTEM, SAVES, ADVANCED, RETRO, LICENSES = range(10)
-ROWS = ["resume", "settings", "game settings", "save", "load", "cheats", "achievements", "leaderboards", "edit",
-        "controls", "swap", "presets", "layout", "lid", "help", "reset", "exit"]
+ROWS = ["resume", "pointer", "settings", "game settings", "save", "load", "cheats", "achievements", "leaderboards",
+        "edit", "controls", "swap", "presets", "layout", "lid", "help", "reset", "exit"]
 
 
 class Product:
@@ -412,6 +412,7 @@ def test_rebind():
     time.sleep(0.3)
     play.presses(run.game, 0, "the right stick is nothing")
     run.hold("r3", False)
+    run.pad("r3")  # the touch pointer, which that turned on, goes again
     run.menu("settings")
     run.category(PAD)
     run.pad("a", "a")

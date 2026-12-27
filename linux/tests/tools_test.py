@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The two tools that make the string table and the fonts: tools_test.py FONTS STRINGS"""
+"""The two tools that make the string table and the fonts: tools_test.py FONTS STRINGS LINUX_STRINGS"""
 import importlib.util
 import os
 import struct
@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-fonts, strings = sys.argv.pop(1), sys.argv.pop(1)
+fonts, strings, linux_strings = sys.argv.pop(1), sys.argv.pop(1), sys.argv.pop(1)
 
 
 def tool(name):
@@ -51,16 +51,18 @@ class Fonts(unittest.TestCase):
 
 
 class Strings(unittest.TestCase):
-    def generate(self, english, chinese=""):
+    def generate(self, english, chinese="", own="", own_chinese=""):
         with tempfile.TemporaryDirectory() as folder:
-            for name, text in (("values", english), ("values-zh", chinese)):
-                os.mkdir(os.path.join(folder, name))
+            for name, text in (("app/values", english), ("app/values-zh", chinese),
+                               ("linux/values", own), ("linux/values-zh", own_chinese)):
+                os.makedirs(os.path.join(folder, name))
                 with open(os.path.join(folder, name, "strings.xml"), "w", encoding="utf-8") as file:
                     file.write(f"<resources>{text}</resources>")
-            return strings_gen.generate(folder)
+            return strings_gen.generate(os.path.join(folder, "app"), os.path.join(folder, "linux"))
 
     def test_app(self):
-        header, source = strings_gen.generate(strings)
+        header, source = strings_gen.generate(strings, linux_strings)
+        self.assertIn("    STR_linux_touch_pointer", header)
         self.assertIn("    STR_menu_resume", header)
         self.assertIn("STR_COUNT", header)
         self.assertIn("Resume", source)
@@ -71,6 +73,15 @@ class Strings(unittest.TestCase):
         for other in ("%1$d", "%1$s of %2$s", "%1$d %2$s %3$d"):
             with self.assertRaises((ValueError, SystemExit)):
                 self.generate('<string name="a">%1$d of %2$s</string>', f'<string name="a">{other}</string>')
+
+    def test_own(self):
+        header, source = self.generate('<string name="a">A</string>', "", '<string name="linux_b">B</string>',
+                                       '<string name="linux_b">C</string>')
+        self.assertIn("    STR_a,\n    STR_linux_b,\n", header)
+        self.assertIn('"C\\0"', source)
+        for name in ("b", "a"):     # a text of the app stays the app's
+            with self.assertRaises(ValueError):
+                self.generate('<string name="a">A</string>', "", f'<string name="{name}">B</string>')
 
     def test_unknown_name(self):
         with self.assertRaises((ValueError, SystemExit)):

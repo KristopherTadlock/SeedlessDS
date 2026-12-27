@@ -18,6 +18,8 @@ static std::string folder;
 static nudge_t top, bottom;     // what the fake app shows
 static uint32_t perf_word;
 static unsigned page_scale;
+static float pen_x, pen_y;
+static bool pen_pressed, mouse_seen;
 
 // --- the app, where this test needs more than the fake one ---
 
@@ -45,6 +47,14 @@ void app_preview_layout(const nudge_t *new_top, const nudge_t *new_bottom)
 {
     top = *new_top;
     bottom = *new_bottom;
+}
+
+int app_pen_place(float *x, float *y, int *pressed)
+{
+    *x = pen_x;
+    *y = pen_y;
+    *pressed = pen_pressed;
+    return fake.pen || mouse_seen;
 }
 
 uint32_t nds_perf_word(nds_t *) { return perf_word; }
@@ -873,6 +883,92 @@ static void test_edit_all()
     }
 }
 
+// --- the touch pointer ---
+
+// Something of this colour was drawn at the place, up to the soft edge of a sharp
+// corner.
+static bool drawn_at(float x, float y, ImU32 color)
+{
+    for (const ImDrawList *list : ImGui::GetDrawData()->CmdLists)
+        for (const ImDrawVert &vertex : list->VtxBuffer)
+            if (vertex.col == color && std::fabs(vertex.pos.x - x) < 4 && std::fabs(vertex.pos.y - y) < 4)
+                return true;
+    return false;
+}
+
+// The pointer, in a picture that may be turned.
+static bool pointer_at(float x, float y, ImU32 color)
+{
+    layout_to_window(app_screens(), &x, &y);
+    return drawn_at(x, y, color);
+}
+
+static void test_pointer()
+{
+    const std::string hint = tr(STR_linux_pointer_hint);
+    auto hint_text = [&] { return !drawn.empty() ? drawn.front().text : std::string(); };
+    for (int layout : { 0, 1, 2, 4 }) {
+        start(640, 480, false);
+        mouse_seen = pen_pressed = false;
+        fake.settings.layout = layout;
+        fake.settings.dual_screen_preset = 0;
+        begin();
+        frame();
+        CHECK(ImGui::GetCurrentContext() == nullptr); // nothing without it
+        fake.pen = true;
+        const rect_t &screen = app_screens()->bottom;
+        pen_x = screen.x + screen.w / 2;
+        pen_y = screen.y + screen.h / 2;
+        frame();
+        CHECK(pointer_at(pen_x, pen_y, color::WHITE));  // the tip is the place
+        CHECK(!hint_text().empty() && hint.rfind(hint_text().substr(0, 6), 0) == 0);
+        const Drawn &line = drawn.front();
+        if (layout != 4) // which has no free place
+            CHECK(line.y + line.h <= screen.y || line.y >= screen.y + screen.h || line.x >= screen.x + screen.w
+                  || line.x + line.w <= screen.x);
+        else
+            CHECK(std::fabs(line.y - pen_y) > 60);
+        pen_pressed = true;
+        frame();
+        CHECK(pointer_at(pen_x, pen_y, color::GREEN) && !pointer_at(pen_x, pen_y, color::WHITE));
+        pen_pressed = false;
+    }
+    // the hint goes, and comes again with the pointer
+    SDL_Delay(5100);
+    frame();
+    CHECK(drawn.empty() && drawn_at(pen_x, pen_y, color::WHITE));
+    fake.pen = false;
+    frame();
+    fake.pen = true;
+    frame();
+    CHECK(!drawn.empty());
+    // a mouse needs none, and is over an open screen too
+    fake.pen = false;
+    mouse_seen = true;
+    frame();
+    CHECK(drawn.empty() && drawn_at(pen_x, pen_y, color::WHITE));
+    ui_open();
+    pen_x = 33;
+    pen_y = 44;
+    frame();
+    CHECK(drawn_at(33, 44, color::WHITE));
+    ui_close();
+    mouse_seen = false;
+    // turned with the picture, at every corner
+    start(640, 480, false);
+    fake.settings.layout = 2;
+    fake.settings.rotation_mode = 1;
+    begin();
+    if (play_turn() == 90 || play_turn() == 270) {
+        fake.pen = true;
+        pen_x = 100;
+        pen_y = 200;
+        frame();
+        CHECK(play_turn() == 90 ? drawn_at(640 - 200, 100, color::WHITE) : drawn_at(200, 480 - 100, color::WHITE));
+        fake.pen = false;
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2)
@@ -887,7 +983,7 @@ int main(int argc, char **argv)
     }
     for (auto test : { test_places, test_hits, test_directions, test_fingers, test_functions, test_shown, test_hud,
                        test_turned, test_presets, test_edit_with_pad, test_edit_thimsy, test_edit_with_touch,
-                       test_edit_toolbar, test_edit_all })
+                       test_edit_toolbar, test_edit_all, test_pointer })
         test();
     play_stop();
     test_stop();
