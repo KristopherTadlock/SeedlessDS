@@ -31,6 +31,9 @@ struct Mapping {
     string_id_t title;
     std::vector<std::pair<string_id_t, string_id_t>> rows;
 };
+// The four letters are those that a button really has here. The first controller
+// has them where Nintendo does, as the menus; the others have the lower button's
+// "A" or cross, which goes back in the menus.
 const Mapping mappings[] = {
     { STR_mappinginfoscreen_generic_controller, {
         { STR_mappinginfoscreen_d_pad, STR_mappinginfoscreen_d_pad_navigate_menus },
@@ -48,10 +51,10 @@ const Mapping mappings[] = {
     } },
     { STR_mappinginfoscreen_moga_pocket, {
         { STR_mappinginfoscreen_left_stick, STR_mappinginfoscreen_d_pad_navigate_menus },
-        { STR_button_y, STR_button_x },
-        { STR_button_x, STR_button_y },
-        { STR_button_b, STR_mappinginfoscreen_a_cancel },
-        { STR_button_a, STR_mappinginfoscreen_b_confirm },
+        { STR_button_y, STR_button_y },
+        { STR_button_x, STR_button_x },
+        { STR_button_b, STR_mappinginfoscreen_b_confirm },
+        { STR_button_a, STR_mappinginfoscreen_a_cancel },
         { STR_button_l, STR_button_l },
         { STR_button_r, STR_button_r },
         { STR_common_start_2, STR_common_start_2 },
@@ -64,10 +67,10 @@ const Mapping mappings[] = {
     { STR_mappinginfoscreen_moga_pro, {
         { STR_mappinginfoscreen_d_pad, STR_mappinginfoscreen_d_pad_navigate_menus },
         { STR_mappinginfoscreen_left_stick, STR_mappinginfoscreen_d_pad_navigate_menus },
-        { STR_button_y, STR_button_x },
-        { STR_button_x, STR_button_y },
-        { STR_button_b, STR_mappinginfoscreen_a_cancel },
-        { STR_button_a, STR_mappinginfoscreen_b_confirm },
+        { STR_button_y, STR_button_y },
+        { STR_button_x, STR_button_x },
+        { STR_button_b, STR_mappinginfoscreen_b_confirm },
+        { STR_button_a, STR_mappinginfoscreen_a_cancel },
         { STR_mappinginfoscreen_l2, STR_button_l },
         { STR_mappinginfoscreen_r2, STR_button_r },
         { STR_common_start_2, STR_common_start_2 },
@@ -81,10 +84,10 @@ const Mapping mappings[] = {
     { STR_mappinginfoscreen_nvidia_shield, {
         { STR_mappinginfoscreen_d_pad, STR_mappinginfoscreen_d_pad_navigate_menus },
         { STR_mappinginfoscreen_left_stick, STR_mappinginfoscreen_d_pad_navigate_menus },
-        { STR_button_y, STR_button_x },
-        { STR_button_x, STR_button_y },
-        { STR_button_b, STR_mappinginfoscreen_a_cancel },
-        { STR_button_a, STR_mappinginfoscreen_b_confirm },
+        { STR_button_y, STR_button_y },
+        { STR_button_x, STR_button_x },
+        { STR_button_b, STR_mappinginfoscreen_b_confirm },
+        { STR_button_a, STR_mappinginfoscreen_a_cancel },
         { STR_common_play, STR_common_start_2 },
         { STR_common_back, STR_mappinginfoscreen_open_menu },
         { STR_mappinginfoscreen_l1, STR_mappinginfoscreen_touch_pointer },
@@ -98,10 +101,10 @@ const Mapping mappings[] = {
         { STR_mappinginfoscreen_d_pad, STR_mappinginfoscreen_d_pad_navigate_menus },
         { STR_common_select_2, STR_common_select_2 },
         { STR_common_start_2, STR_common_start_2 },
-        { STR_mappinginfoscreen_triangle, STR_button_x },
-        { STR_mappinginfoscreen_square, STR_button_y },
-        { STR_mappinginfoscreen_circle, STR_mappinginfoscreen_a_cancel },
-        { STR_button_x, STR_mappinginfoscreen_b_confirm },
+        { STR_mappinginfoscreen_triangle, STR_button_y },
+        { STR_mappinginfoscreen_square, STR_button_x },
+        { STR_mappinginfoscreen_circle, STR_mappinginfoscreen_b_confirm },
+        { STR_button_x, STR_mappinginfoscreen_a_cancel },
         { STR_button_l, STR_button_l },
         { STR_button_r, STR_button_r },
         { STR_mappinginfoscreen_menu, STR_mappinginfoscreen_open_menu },

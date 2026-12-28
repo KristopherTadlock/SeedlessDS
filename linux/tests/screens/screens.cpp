@@ -1,4 +1,5 @@
 // The states, the key map, and the screens that only show something.
+#include <cmath>
 #include <filesystem>
 
 #include <sys/stat.h>
@@ -304,6 +305,21 @@ void test_capture_ends()
 
 // --- what is only read ---
 
+// Whether the list says this of a button; it is moved until the row is seen.
+static bool row_says(string_id_t button, string_id_t function)
+{
+    press_times(KEY_UP, 40);
+    for (int i = 0; i < 40; i++) {
+        for (const Drawn &left : drawn)
+            for (const Drawn &right : drawn)
+                if (left.text == tr(button) && right.text == tr(function) && right.x > left.x
+                    && std::abs(left.y + left.h / 2 - right.y - right.h / 2) < 3)
+                    return true;
+        press(KEY_DOWN);
+    }
+    return false;
+}
+
 void test_mapping_info()
 {
     test_start();
@@ -314,12 +330,21 @@ void test_mapping_info()
     CHECK(!texts.count(tr(STR_mappinginfoscreen_circle)));
     CHECK(texts.count(tr(STR_common_swap_screens)) && texts.count(tr(STR_common_cycle_layouts)));
     CHECK(!texts.count(tr(STR_common_swap_layouts_1_2)));
+    // printed A is the right button here, and accepts in the menus
+    CHECK(row_says(STR_button_a, STR_mappinginfoscreen_b_confirm_in_menus));
+    CHECK(row_says(STR_button_b, STR_mappinginfoscreen_a_cancel_in_menus));
+    CHECK(!row_says(STR_button_a, STR_mappinginfoscreen_a_cancel_in_menus));
     press_times(KEY_R1, 9);
     CHECK(on_screen(tr(STR_mappinginfoscreen_xperia_play)));
+    // and the lower one there, which goes back
+    CHECK(row_says(STR_button_x, STR_mappinginfoscreen_a_cancel));
+    CHECK(row_says(STR_mappinginfoscreen_circle, STR_mappinginfoscreen_b_confirm));
     texts = all_texts();
     CHECK(texts.count(tr(STR_mappinginfoscreen_circle)) && !texts.count(tr(STR_mappinginfoscreen_r3)));
     press(KEY_L1);
     CHECK(on_screen(tr(STR_mappinginfoscreen_nvidia_shield)));
+    CHECK(row_says(STR_button_a, STR_mappinginfoscreen_a_cancel) && row_says(STR_button_b, STR_mappinginfoscreen_b_confirm));
+    CHECK(row_says(STR_button_x, STR_button_x) && row_says(STR_button_y, STR_button_y));
     press(KEY_B);
     CHECK(!ui_is_open());
 }
