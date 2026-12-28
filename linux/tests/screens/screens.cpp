@@ -239,9 +239,10 @@ void test_key_map()
     CHECK_EQUAL(key_map().special(9), 105);
     press(KEY_Y);
     CHECK(key_map().special(9) < 0);
-    // the touch pointer comes without a key and can have one
+    // the touch pointer comes with a key, which can go and be another
     press(KEY_DOWN);
-    CHECK(on_screen(tr(STR_linux_touch_pointer)) && !on_screen("BUTTON_THUMBR"));
+    CHECK(on_screen(tr(STR_linux_touch_pointer)) && on_screen("BUTTON_THUMBR"));
+    press(KEY_Y);
     CHECK_EQUAL(key_map().special(10), NO_KEY);
     press(KEY_A);
     CHECK(has(trf(STR_keymap_press_the_physical_button_for, tr(STR_linux_touch_pointer))));
@@ -328,8 +329,6 @@ void test_mapping_info()
     std::set<std::string> texts = all_texts();
     CHECK(texts.count(tr(STR_mappinginfoscreen_r3)) && texts.count(tr(STR_mappinginfoscreen_physical_button)));
     CHECK(!texts.count(tr(STR_mappinginfoscreen_circle)));
-    CHECK(texts.count(tr(STR_common_swap_screens)) && texts.count(tr(STR_common_cycle_layouts)));
-    CHECK(!texts.count(tr(STR_common_swap_layouts_1_2)));
     // printed A is the right button here, and accepts in the menus
     CHECK(row_says(STR_button_a, STR_mappinginfoscreen_b_confirm_in_menus));
     CHECK(row_says(STR_button_b, STR_mappinginfoscreen_a_cancel_in_menus));

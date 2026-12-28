@@ -243,14 +243,26 @@ static void test_keymap()
     map.clear_special(4);
     CHECK_EQUAL(map.key(6), NO_KEY);
     CHECK_EQUAL(map.special(4), NO_KEY);
-    // the touch pointer has no key of its own, and can have one
-    CHECK_EQUAL(map.special(SPECIAL_PEN), NO_KEY);
+    // the touch pointer has the right stick's button until something else has it
+    CHECK_EQUAL(map.special(SPECIAL_PEN), PEN_CODE);
+    for (bool function : { false, true }) {
+        if (function)
+            map.set_special(5, PEN_CODE);
+        else
+            map.set_key(9, PEN_CODE);
+        CHECK_EQUAL(map.special(SPECIAL_PEN), NO_KEY);
+        CHECK(map.save());
+        config_load(&config, place.c_str(), "smoke");
+        CHECK_EQUAL(config.keys.special[SPECIAL_PEN], NO_KEY);
+        if (function)
+            map.clear_special(5);
+        else
+            map.clear_key(9);
+        CHECK_EQUAL(map.special(SPECIAL_PEN), PEN_CODE);
+    }
     map.set_special(SPECIAL_PEN, 106);
     CHECK_EQUAL(map.special(SPECIAL_PEN), 106);
-    CHECK(map.save());
-    config_load(&config, place.c_str(), "smoke");
-    CHECK_EQUAL(config.keys.special[SPECIAL_PEN], 106);
-    map.clear_special(SPECIAL_PEN);
+    map.clear_special(SPECIAL_PEN); // and none when the player wants none
     CHECK(map.save());
     config_load(&config, place.c_str(), "smoke");
     CHECK_EQUAL(map.special(SPECIAL_PEN), NO_KEY);
@@ -295,50 +307,26 @@ static void test_layout()
 {
     std::string place = folder("layout", { "ctrl_layout.xml" });
     ControlLayout layout;
-    layout.load(place, 0);
+    layout.load(place);
     CHECK_EQUAL(layout.controls[1].y, -0.5f);
     CHECK_EQUAL(layout.controls[1].scale, 1.3f);
     CHECK_EQUAL(layout.bottom.x, -0.125f);
     CHECK_EQUAL(layout.hidden.count("btn_x"), 1);
     CHECK_EQUAL(layout.background, "content://media/picker/0/7");
-    CHECK(layout.save(place, 0));
+    CHECK(layout.save(place));
     CHECK_EQUAL(read(place + "/ctrl_layout.xml"), read(fixtures + "/ctrl_layout.xml"));
     layout.hidden.clear();
     layout.top.scale = 2;
-    CHECK(layout.save(place, 0));
-    layout.load(place, 0);
+    CHECK(layout.save(place));
+    layout.load(place);
     CHECK(layout.hidden.empty() && layout.top.scale == 2);
-
-    // each layout has places of its own, 3 those of 0; the controls are the same
-    static config_t config;
-    for (int number : { 1, 2, 4 }) {
-        layout.load(place, number);
-        CHECK(layout.top.scale == 1 && layout.top.x == 0 && layout.bottom.scale == 1 && layout.bottom.y == 0);
-        CHECK_EQUAL(layout.controls[1].scale, 1.3f);
-        layout.top.scale = 0.5f + static_cast<float>(number) / 16;
-        layout.bottom.x = 0.25f;
-        CHECK(layout.save(place, number));
-    }
-    for (int number : { 0, 1, 2, 3, 4 }) {
-        const float want = number % 3 == 0 ? 2 : 0.5f + static_cast<float>(number) / 16;
-        layout.load(place, number);
-        CHECK_EQUAL(layout.top.scale, want);
-        CHECK_EQUAL(layout.bottom.x, number % 3 == 0 ? -0.125f : 0.25f);
-        write(place + "/seedless_config.xml", "<map><int name=\"_DefaultLayout\" value=\"" + std::to_string(number) + "\" /></map>");
-        config_load(&config, place.c_str(), "smoke");
-        CHECK_EQUAL(config.top.scale, want);
-        CHECK_EQUAL(config.bottom.x, layout.bottom.x);
-    }
-    CHECK(read(place + "/ctrl_layout.xml").find("name=\"screen_scale\" value=\"2.0\"") != std::string::npos);
     CHECK(layout.reset(place));
     CHECK_EQUAL(read(place + "/ctrl_layout.xml"), read(fixtures + "/empty.xml"));
 
     // one place for both screens, of an old version
     write(place + "/ctrl_layout.xml", "<map><float name=\"screen_scale\" value=\"0.5\" />"
                                       "<float name=\"bot_scale\" value=\"0.75\" /></map>");
-    layout.load(place, 1); // which was in one layout only
-    CHECK_EQUAL(layout.top.scale, 1);
-    layout.load(place, 0);
+    layout.load(place);
     CHECK_EQUAL(layout.top.scale, 0.5f);
     CHECK_EQUAL(layout.bottom.scale, 0.75f);
     CHECK_EQUAL(layout.controls[0].scale, 1);

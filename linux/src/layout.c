@@ -5,8 +5,7 @@
 #include "seedless.h"
 
 /* DsGlView's screen maths, with its float arithmetic, and how far the activity
- * turns. Where a screen was moved to is not as in the app: see ui/README.md.
- * The app shows one screen for a Dual Screen preset only while a second
+ * turns. The app shows one screen for a Dual Screen preset only while a second
  * display is attached, which never happens here: with a preset there are always
  * two screens, in the layout that the preset has set. */
 
@@ -100,11 +99,6 @@ void layout_screens(const settings_t *settings, const nudge_t *top, const nudge_
     rect_t first, second;
     float sw, sh;
 
-    if (settings->swap_screens) {
-        const nudge_t *other = top;
-        top = bottom;
-        bottom = other;
-    }
     memset(screens, 0, sizeof *screens);
     if (width <= 0 || height <= 0)
         return;
@@ -148,16 +142,6 @@ void layout_screens(const settings_t *settings, const nudge_t *top, const nudge_
     }
     screens->top = move(settings->swap_screens ? second : first, w, h, top);
     screens->bottom = move(settings->swap_screens ? first : second, w, h, bottom);
-}
-
-const char *layout_places(int layout)
-{
-    switch (layout) {
-    case LAYOUT_LARGE: return "large_";
-    case LAYOUT_VERTICAL: return "vertical_";
-    case LAYOUT_FULL: return "full_";
-    default: return "";
-    }
 }
 
 void layout_show_touch(settings_t *settings)

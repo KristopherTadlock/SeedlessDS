@@ -320,7 +320,7 @@ void play_changed(void)
     if (!state.running)
         return;
     if (app_has_touch())
-        state.layout.load(app_prefs_folder(), app_settings()->layout);
+        state.layout.load(app_prefs_folder());
     state.hud_known = false;
     update();
 }

@@ -328,8 +328,6 @@ static void apply_settings(const settings_t *before)
     if (settings->rumble == 0)
         input_rumble(&app.input, 0);
     set_load(settings->cpu_load);
-    if (before->layout != settings->layout)
-        config_load_layout(&app.config);
     if (!layout_same(before, settings) || strcmp(before->filter, settings->filter) != 0)
         video_layout(&app.video, app.core, &app.config);
     play_changed();

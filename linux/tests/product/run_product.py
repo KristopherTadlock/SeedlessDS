@@ -43,7 +43,7 @@ class Product:
     """The program with a pad, and ways to go through its menu."""
 
     def __init__(self, name, config=(), home=None, server=None, token=False, touch=False, plane=False, block=None,
-                 database=None, env=None):
+                 database=None, env=None, keymap=()):
         self.name = name
         first = name.split("+")[0]
         self.roms = os.path.join(base.output, first + ".roms")
@@ -54,6 +54,8 @@ class Product:
             shutil.copy(base.rom, self.path)
             home = folder(first + ".home")
             settings(home, "seedless_config", [("_DualScreenPreset", "int", 0), *config])
+            if keymap:
+                settings(home, "keymap", keymap)
             data = os.path.join(home, ".config/seedlessds")
             if server:
                 settings(home, "ra_host_override", [("client_host", "string", server.host)])
@@ -415,6 +417,7 @@ def test_rebind():
     time.sleep(0.3)
     play.presses(run.game, 0, "the right stick is nothing")
     run.hold("r3", False)
+    run.pad("r3")  # the touch pointer, which that turned on, goes again
     run.menu("settings")
     run.category(PAD)
     run.pad("a", "a")
@@ -573,6 +576,29 @@ def test_layouts():
     check(run.saved("_DualScreenPreset") == "1" and run.saved("_DefaultLayout") == "4", "layouts: a preset is in the file")
     time.sleep(0.4)
     play.areas("layouts: the preset", picture("product-layout-preset"), *play.HALVES)
+    run.stop()
+
+
+def test_sticks():
+    """What Thimsy sets on a level display: L3 swaps the screens, R3 steps between a large and a small one and two alike."""
+    keymap = [("s_4", "int", 106), ("s_5", "int", 107)]
+    run = Product("sticks", [("_DefaultLayout", "int", 1), ("_ScreenLayout2", "int", 0)], keymap=keymap)
+    if not run.good:
+        run.stop()
+        return
+    play.areas("sticks: at first", picture("product-sticks-0"), *play.LAYOUTS[1])
+    for number, layout in enumerate((0, 1), 1):
+        run.pad("r3")
+        have = lambda: (run.saved("_DefaultLayout"), run.saved("_ScreenLayout2"))
+        check(run.game.wait_for(lambda: have() == (str(layout), str(1 - layout)), 3), f"sticks: R3 saves {layout}: {have()}")
+        time.sleep(0.4)
+        play.areas(f"sticks: layout {layout}", picture(f"product-sticks-{number}"), *play.LAYOUTS[layout])
+    for swap in ("true", "false"):
+        run.pad("l3")
+        check(run.game.wait_for(lambda: run.saved("_ScreenSwap") == swap, 3), f"sticks: L3 saves the swap, {swap}")
+        time.sleep(0.4)
+        play.areas(f"sticks: swap {swap}", picture(f"product-sticks-swap-{swap}"), *play.LAYOUTS[1])
+    run.ds("up", play.UP, "the D-pad is the game's, so R3 brought no touch pointer")
     run.stop()
 
 
@@ -879,7 +905,7 @@ def main():
             time.sleep(0.1)
         time.sleep(0.5)
         for test in (test_every_screen, test_chinese, test_setting, test_rebind, test_states, test_failed_state, test_raw_save,
-                     test_cheats, test_layouts, test_edit, test_retroachievements, test_end, test_blocked,
+                     test_cheats, test_layouts, test_sticks, test_edit, test_retroachievements, test_end, test_blocked,
                      test_blocked_touch):
             print(f"== {test.__name__}: {test.__doc__}", flush=True)
             try:

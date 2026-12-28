@@ -122,7 +122,7 @@ typedef struct {
 /* `folder` is .../shared_prefs, `game` the game's file name without its
  * extension. */
 void config_load(config_t *config, const char *folder, const char *game);
-/* again after a change of the layout or ctrl_layout.xml, and of keymap.xml */
+/* again after a change of ctrl_layout.xml and keymap.xml */
 void config_load_layout(config_t *config);
 void config_load_keys(config_t *config);
 /* SettingsRepo.saveGlobal() and savePerGame(): the settings count from now on
@@ -156,14 +156,8 @@ typedef struct {
     float width, height;    /* of the picture before it is turned */
 } screens_t;
 
-/* `top` and `bottom` are the places of the two screens while they are not
- * swapped. Swapped, each screen has the other one's place. */
 void layout_screens(const settings_t *settings, const nudge_t *top, const nudge_t *bottom,
                     int width, int height, screens_t *screens);
-/* The places are made for one layout. The names of the others' in
- * ctrl_layout.xml begin with this; it is empty for LAYOUT_SIDE_BY_SIDE, which
- * is what Thimsy's layouts are made of. */
-const char *layout_places(int layout);
 /* One screen alone is to be the touch screen, whatever the settings have. */
 void layout_show_touch(settings_t *settings);
 /* Whether the settings that layout_screens() uses are the same. */
@@ -196,8 +190,9 @@ enum {
     SPECIAL_MICROPHONE_NOISE,
     SPECIAL_CYCLE_LAYOUTS,
     SPECIAL_RAPID_FIRE,
-    SPECIAL_PEN,        /* the touch pointer; only Linux has it, the app ignores its key. It has none by default */
+    SPECIAL_PEN,        /* the touch pointer; only Linux has it, the app ignores its key */
 };
+#define PEN_CODE 107    /* its key by default: the right stick's button, which nothing else has */
 
 typedef void (*special_fn)(void *user, int function, int pressed);
 
@@ -208,7 +203,7 @@ typedef struct {
     uint32_t ignored;   /* those that were held when a screen closed */
     int16_t stick_x, stick_y;
     int16_t right_x, right_y;
-    uint32_t alone;     /* keys that count when they were pressed alone, and were so far */
+    int pen_key_alone;  /* the pointer's key is down and no other was with it */
     int16_t trigger_left, trigger_right;
     int axes_ignored;   /* bits of SDL's axes, until they rest */
 } pad_t;

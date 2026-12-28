@@ -90,15 +90,6 @@ def main():
     for case in cases:
         check(f"{case['w']}x{case['h']} {case['layout']} swap={case['swap']}", case["w"], case["h"],
               case["seedless_config"], case["ctrl_layout"], [case["top"], case["bottom"]])
-        # what the swap and the next layout make of it: the two change places,
-        name, size, config = f"{case['w']}x{case['h']} {case['layout']}", (case["w"], case["h"]), case["seedless_config"]
-        check(f"{name}, swapped by a button", *size, {**config, "_ScreenSwap": "boolean:true"}, case["ctrl_layout"],
-              [case["bottom"], case["top"]])
-        # and each other layout is as it is without Thimsy's places, but for 3, which is drawn like 0
-        for layout in range(1, 5):
-            config = {**config, "_DefaultLayout": f"int:{layout}"}
-            check(f"{name}, _DefaultLayout {layout}", *size, config, case["ctrl_layout"],
-                  [case["top"], case["bottom"]] if layout == 3 else run(*size, config, None)[:2])
 
     # Worked out by hand from DsGlView.rawRects() at 640x480.
     side = [[0, 120, 320, 240], [320, 120, 320, 240]]
@@ -116,6 +107,14 @@ def main():
     check("_DefaultLayout 1", 640, 480, {"_DefaultLayout": "int:1"}, None, large)
     check("_DefaultLayout 1, swapped", 640, 480, {"_DefaultLayout": "int:1", "_ScreenSwap": "boolean:true"}, None,
           large[::-1])
+    # What Thimsy sets on a level display: these two layouts, which a button changes, and a swap. Nothing is moved.
+    still = {f"{screen}_{value}": f"float:{1 if value == 'scale' else 0}.0" for screen in ("top", "bot")
+             for value in ("scale", "offx", "offy")}
+    for layout, want in ((1, large), (0, side)):
+        for swap in (False, True):
+            config = {"_DefaultLayout": f"int:{layout}", "_ScreenLayout2": f"int:{1 - layout}",
+                      "_ScreenSwap": f"boolean:{str(swap).lower()}", "_DualScreenPreset": "int:0"}
+            check(f"layout {layout}, swap={swap}, nothing moved", 640, 480, config, still, want[::-1] if swap else want)
     # 3 is "Integer scale", which the app draws side by side.
     for layout in (3, 5, -1):
         check(f"_DefaultLayout {layout}", 640, 480, {"_DefaultLayout": f"int:{layout}"}, None, side)
@@ -136,10 +135,6 @@ def main():
     # an older file: one move for both screens
     check("screen_offx", 640, 480, {}, {"screen_scale": "float:0.5", "screen_offx": "float:0.25"},
           [[320, 180, 160, 120], [480, 180, 160, 120]])
-
-    # another layout's own places
-    check("large_top_scale", 640, 480, {"_DefaultLayout": "int:1"}, {"top_scale": "float:0.25", "large_top_scale": "float:0.5"},
-          [[160, 153.6, 230.4, 172.8], large[1]])
 
     # --- turned ---
 

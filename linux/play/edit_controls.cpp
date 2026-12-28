@@ -88,7 +88,7 @@ class EditControls : public Screen {
 public:
     EditControls()
     {
-        layout_.load(app_prefs_folder(), app_settings()->layout);
+        layout_.load(app_prefs_folder());
         if (!app_has_touch()) {
             selected_ = TOP_SCREEN;
             with_pad_ = true;
@@ -218,11 +218,7 @@ private:
         return { r.x, r.y, r.w, r.h };
     }
 
-    // Swapped, a screen is in the other one's place: layout_screens().
-    nudge_t &screen(int item)
-    {
-        return (item == TOP_SCREEN) != (app_settings()->swap_screens != 0) ? layout_.top : layout_.bottom;
-    }
+    nudge_t &screen(int item) { return item == TOP_SCREEN ? layout_.top : layout_.bottom; }
     ControlLayout::Place &control(int item) { return layout_.controls[static_cast<size_t>(item - FIRST_CONTROL)]; }
     float &scale(int item) { return item < FIRST_CONTROL ? screen(item).scale : control(item).scale; }
 
@@ -302,7 +298,7 @@ private:
         case NOTHING:
             break;
         case SAVE:
-            if (!layout_.save(app_prefs_folder(), app_settings()->layout)) {
+            if (!layout_.save(app_prefs_folder())) {
                 ui_message(trf(STR_state_could_not_save_to, app_prefs_folder()));
                 break;
             }
