@@ -574,7 +574,7 @@ void keymap_read(keymap_t *map, const prefs_t *prefs)
     for (int function = 1; function < SPECIAL_KEYS; function++) {
         int used = 0;
         snprintf(name, sizeof name, "%ss_%d", prefix, function);
-        int code = prefs_int(prefs, name, function == SPECIAL_PEN ? PEN_CODE : -1);
+        int code = prefs_int(prefs, name, -1);
         for (int other = 0; other < DS_KEYS; other++)
             used |= map->ds[other] == code;
         for (int other = 1; other < function; other++)
@@ -632,21 +632,29 @@ void config_load(config_t *config, const char *folder, const char *game)
     config_load_keys(config);
 }
 
-/* ControlLayout's places of the two screens */
+/* One of ControlLayout's places, which is `none` where the file has nothing */
+static nudge_t read_place(const prefs_t *prefs, const char *layout, const char *screen, nudge_t none)
+{
+    char scale[32], x[32], y[32];
+
+    snprintf(scale, sizeof scale, "%s%s_scale", layout, screen);
+    snprintf(x, sizeof x, "%s%s_offx", layout, screen);
+    snprintf(y, sizeof y, "%s%s_offy", layout, screen);
+    return (nudge_t){ prefs_float(prefs, scale, none.scale), prefs_float(prefs, x, none.x), prefs_float(prefs, y, none.y) };
+}
+
+/* The places of the two screens in the layout that is set */
 void config_load_layout(config_t *config)
 {
+    const char *layout = layout_places(config->current.layout);
+    nudge_t none = { 1, 0, 0 };
     prefs_t prefs;
 
     load(&prefs, config->folder, "ctrl_layout");
-    float scale = prefs_float(&prefs, "screen_scale", 1);
-    float x = prefs_float(&prefs, "screen_offx", 0);
-    float y = prefs_float(&prefs, "screen_offy", 0);
-    config->top.scale = prefs_float(&prefs, "top_scale", scale);
-    config->top.x = prefs_float(&prefs, "top_offx", x);
-    config->top.y = prefs_float(&prefs, "top_offy", y);
-    config->bottom.scale = prefs_float(&prefs, "bot_scale", scale);
-    config->bottom.x = prefs_float(&prefs, "bot_offx", x);
-    config->bottom.y = prefs_float(&prefs, "bot_offy", y);
+    if (*layout == 0) /* an old file has one place for both */
+        none = read_place(&prefs, "", "screen", none);
+    config->top = read_place(&prefs, layout, "top", none);
+    config->bottom = read_place(&prefs, layout, "bot", none);
     prefs_free(&prefs);
 }
 

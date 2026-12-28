@@ -90,6 +90,15 @@ def main():
     for case in cases:
         check(f"{case['w']}x{case['h']} {case['layout']} swap={case['swap']}", case["w"], case["h"],
               case["seedless_config"], case["ctrl_layout"], [case["top"], case["bottom"]])
+        # what the swap and the next layout make of it: the two change places,
+        name, size, config = f"{case['w']}x{case['h']} {case['layout']}", (case["w"], case["h"]), case["seedless_config"]
+        check(f"{name}, swapped by a button", *size, {**config, "_ScreenSwap": "boolean:true"}, case["ctrl_layout"],
+              [case["bottom"], case["top"]])
+        # and each other layout is as it is without Thimsy's places, but for 3, which is drawn like 0
+        for layout in range(1, 5):
+            config = {**config, "_DefaultLayout": f"int:{layout}"}
+            check(f"{name}, _DefaultLayout {layout}", *size, config, case["ctrl_layout"],
+                  [case["top"], case["bottom"]] if layout == 3 else run(*size, config, None)[:2])
 
     # Worked out by hand from DsGlView.rawRects() at 640x480.
     side = [[0, 120, 320, 240], [320, 120, 320, 240]]
@@ -127,6 +136,10 @@ def main():
     # an older file: one move for both screens
     check("screen_offx", 640, 480, {}, {"screen_scale": "float:0.5", "screen_offx": "float:0.25"},
           [[320, 180, 160, 120], [480, 180, 160, 120]])
+
+    # another layout's own places
+    check("large_top_scale", 640, 480, {"_DefaultLayout": "int:1"}, {"top_scale": "float:0.25", "large_top_scale": "float:0.5"},
+          [[160, 153.6, 230.4, 172.8], large[1]])
 
     # --- turned ---
 

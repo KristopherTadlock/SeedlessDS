@@ -36,7 +36,7 @@ const screens_t *app_screens(void)
 void app_layout_changed(void)
 {
     ControlLayout layout;
-    layout.load(folder);
+    layout.load(folder, fake.settings.layout);
     top = layout.top;
     bottom = layout.bottom;
     fake.calls.push_back("layout");
@@ -402,7 +402,7 @@ static void test_shown()
     start();
     ControlLayout layout;
     layout.hidden = { "face" };
-    CHECK(layout.save(folder));
+    CHECK(layout.save(folder, fake.settings.layout));
     begin();
     frame();
     CHECK(!on_screen(tr(STR_button_a)) && on_screen(tr(STR_button_l)));
@@ -662,7 +662,7 @@ static void test_edit_with_pad()
     CHECK(called("layout") && called("closed"));
     CHECK(!ui_is_open());
     ControlLayout saved;
-    saved.load(folder);
+    saved.load(folder, fake.settings.layout);
     CHECK(near(saved.top.x, far) && near(saved.top.scale, 0.9f) && near(saved.bottom.scale, 0.8f));
     CHECK(near(top.x, far) && near(bottom.scale, 0.8f));
     CHECK(file_text().find("name=\"bot_scale\" value=\"0.8\"") != std::string::npos);
@@ -722,11 +722,36 @@ static void test_edit_thimsy()
     press(KEY_LEFT);
     press(KEY_A);
     ControlLayout saved;
-    saved.load(folder);
+    saved.load(folder, fake.settings.layout);
     CHECK(near(saved.top.scale, 1.45f) && near(saved.top.x, 0.375f - 2.6667f / 640) && near(saved.top.y, -0.125f));
     CHECK(near(saved.bottom.scale, 0.5f) && near(saved.controls[DPAD].x, 12.5f));
     CHECK(saved.background == "content://a/b");
     CHECK(file_text().find("name=\"new_thing\" value=\"7\"") != std::string::npos);
+
+    // swapped, the touch screen is in the large place, and that is what is moved
+    fake.settings.swap_screens = 1;
+    const screens_t *screens = app_screens();
+    CHECK(near(screens->bottom.w, 320 * 1.45f, 0.1f) && near(screens->top.w, 160, 0.1f));
+    edit();
+    press(KEY_R1);
+    CHECK(on_screen("1.45x"));
+    press(KEY_X);
+    press(KEY_A);
+    saved.load(folder, 0);
+    CHECK(near(saved.top.scale, 1.4f) && near(saved.bottom.scale, 0.5f));
+    fake.settings.swap_screens = 0;
+
+    // another layout has its own places, and leaves these alone
+    fake.settings.layout = LAYOUT_LARGE;
+    app_layout_changed();
+    CHECK(near(top.scale, 1) && near(bottom.scale, 1));
+    edit();
+    press(KEY_X);
+    press(KEY_A);
+    CHECK(near(top.scale, 0.95f) && file_text().find("name=\"large_top_scale\" value=\"0.95\"") != std::string::npos);
+    fake.settings.layout = LAYOUT_SIDE_BY_SIDE;
+    app_layout_changed();
+    CHECK(near(top.scale, 1.4f) && near(bottom.scale, 0.5f));
 
     // one screen alone: only that can be chosen
     start(640, 480, false);
@@ -792,7 +817,7 @@ static void test_edit_with_touch()
         tap_text(tr(STR_common_save));
         CHECK(called("layout") && !ui_is_open());
         ControlLayout saved;
-        saved.load(folder);
+        saved.load(folder, fake.settings.layout);
         CHECK(near(saved.controls[DPAD].x, 70 * 0.75f, 0.1f) && near(saved.controls[DPAD].y, -60 * 0.75f, 0.1f));
         CHECK(near(saved.controls[DPAD].scale, 1.2f));
         CHECK_EQUAL(saved.hidden.count("dpad"), 1u);

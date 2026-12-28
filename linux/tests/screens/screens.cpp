@@ -238,10 +238,9 @@ void test_key_map()
     CHECK_EQUAL(key_map().special(9), 105);
     press(KEY_Y);
     CHECK(key_map().special(9) < 0);
-    // the touch pointer comes with a key, which can go and be another
+    // the touch pointer comes without a key and can have one
     press(KEY_DOWN);
-    CHECK(on_screen(tr(STR_linux_touch_pointer)) && on_screen("BUTTON_THUMBR"));
-    press(KEY_Y);
+    CHECK(on_screen(tr(STR_linux_touch_pointer)) && !on_screen("BUTTON_THUMBR"));
     CHECK_EQUAL(key_map().special(10), NO_KEY);
     press(KEY_A);
     CHECK(has(trf(STR_keymap_press_the_physical_button_for, tr(STR_linux_touch_pointer))));
@@ -252,7 +251,7 @@ void test_key_map()
     press_times(KEY_UP, 40);
     press(KEY_RIGHT);
     CHECK_EQUAL(key_map().profile(), 1);
-    CHECK_EQUAL(key_map().key(4), KEY_A);
+    CHECK_EQUAL(key_map().key(4), 96);
     CHECK(called("keymap") && on_screen(tr(STR_keymap_unnamed)));
     press(KEY_DOWN);
     press(KEY_A);
@@ -313,6 +312,8 @@ void test_mapping_info()
     std::set<std::string> texts = all_texts();
     CHECK(texts.count(tr(STR_mappinginfoscreen_r3)) && texts.count(tr(STR_mappinginfoscreen_physical_button)));
     CHECK(!texts.count(tr(STR_mappinginfoscreen_circle)));
+    CHECK(texts.count(tr(STR_common_swap_screens)) && texts.count(tr(STR_common_cycle_layouts)));
+    CHECK(!texts.count(tr(STR_common_swap_layouts_1_2)));
     press_times(KEY_R1, 9);
     CHECK(on_screen(tr(STR_mappinginfoscreen_xperia_play)));
     texts = all_texts();

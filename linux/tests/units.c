@@ -367,14 +367,17 @@ static void test_keymap(void)
     CHECK_NUMBER(map.ds[6], 100);
     CHECK_NUMBER(map.ds[7], 99);
     CHECK_NUMBER(map.special[4], 107);
-    CHECK_NUMBER(map.special[SPECIAL_PEN], -1); /* its own key has something to do */
 
-    /* the touch pointer has a key without being told, until the player says otherwise */
-    read_keymap(&map, "<map></map>");
-    CHECK_NUMBER(map.special[SPECIAL_PEN], 107);
-    read_keymap(&map, "<map><int name=\"_KeyMapVer\" value=\"2\" /><int name=\"k_8\" value=\"107\" /></map>");
-    CHECK_NUMBER(map.ds[8], 107);
+    /* what Thimsy adds for the sticks' buttons */
+    read_keymap(&map, "<map><int name=\"s_4\" value=\"106\" /><int name=\"s_8\" value=\"107\" /></map>");
+    CHECK_NUMBER(map.special[SPECIAL_SWAP_SCREENS], 106);
+    CHECK_NUMBER(map.special[SPECIAL_CYCLE_LAYOUTS], 107);
     CHECK_NUMBER(map.special[SPECIAL_PEN], -1);
+
+    /* no function has a key without being told, the touch pointer neither */
+    read_keymap(&map, "<map></map>");
+    for (int function = 1; function < SPECIAL_KEYS; function++)
+        CHECK_NUMBER(map.special[function], -1);
     read_keymap(&map, "<map><int name=\"s_10\" value=\"-1\" /></map>");
     CHECK_NUMBER(map.special[SPECIAL_PEN], -1);
     read_keymap(&map, "<map><int name=\"s_10\" value=\"106\" /></map>");
@@ -463,8 +466,10 @@ static void test_pads(void)
         SDL_JoystickSetVirtualButton(pad, buttons[i].button, 0);
         CHECK_NUMBER(keys_now(), 0);
     }
-    CHECK_NUMBER(specials[SPECIAL_SWAP_SCREENS * 2 + 1], 1);
+    CHECK_NUMBER(specials[SPECIAL_SWAP_SCREENS * 2 + 1], 0); /* as it is let go of */
     CHECK_NUMBER(specials[SPECIAL_SWAP_SCREENS * 2], 1);
+    CHECK_NUMBER(specials[SPECIAL_MICROPHONE_NOISE * 2 + 1], 1); /* as long as it is held */
+    CHECK_NUMBER(specials[SPECIAL_MICROPHONE_NOISE * 2], 1);
 
     menus = 0;
     SDL_JoystickSetVirtualButton(pad, SDL_CONTROLLER_BUTTON_GUIDE, 1);
@@ -804,6 +809,93 @@ static void test_capture(void)
     input_close(&input);
 }
 
+/* The two sticks' buttons, where Thimsy puts the swap and the layouts: each
+ * counts as it is let go of, and not when it was part of a hotkey. */
+static void test_stick_buttons(void)
+{
+    enum { LEFT_STICK = SDL_CONTROLLER_BUTTON_LEFTSTICK, RIGHT_STICK = SDL_CONTROLLER_BUTTON_RIGHTSTICK };
+    static const struct {
+        int button, function;
+    } sticks[] = { { LEFT_STICK, SPECIAL_SWAP_SCREENS }, { RIGHT_STICK, SPECIAL_CYCLE_LAYOUTS } };
+    keymap_t map;
+    prefs_t none = { 0 };
+
+    keymap_read(&map, &none);
+    map.special[SPECIAL_SWAP_SCREENS] = 106;
+    map.special[SPECIAL_CYCLE_LAYOUTS] = 107;
+    int device = attach_pad();
+    SDL_Joystick *pad = SDL_JoystickOpen(device);
+    rest(pad);
+    input_init(&input, &map, 1, on_special, specials);
+    input_open_pads(&input);
+    keys_now();
+    for (size_t i = 0; i < sizeof sticks / sizeof *sticks; i++) {
+        const int *released = &specials[sticks[i].function * 2], *pressed = released + 1;
+        const int others[] = { sticks[1 - i].button, SDL_CONTROLLER_BUTTON_BACK, SDL_CONTROLLER_BUTTON_GUIDE };
+
+        memset(specials, 0, sizeof specials);
+        SDL_JoystickSetVirtualButton(pad, sticks[i].button, 1);
+        CHECK_NUMBER(keys_now(), 0);
+        CHECK_NUMBER(*pressed + *released, 0);
+        SDL_JoystickSetVirtualButton(pad, sticks[i].button, 0);
+        keys_now();
+        CHECK_NUMBER(*pressed, 0);
+        CHECK_NUMBER(*released, 1);
+
+        /* the game's buttons may be held, and be pressed meanwhile */
+        SDL_JoystickSetVirtualButton(pad, SDL_CONTROLLER_BUTTON_A, 1);
+        keys_now();
+        SDL_JoystickSetVirtualButton(pad, sticks[i].button, 1);
+        keys_now();
+        SDL_JoystickSetVirtualButton(pad, SDL_CONTROLLER_BUTTON_B, 1);
+        CHECK_NUMBER(keys_now(), 1 << 4 | 1 << 5);
+        SDL_JoystickSetVirtualButton(pad, sticks[i].button, 0);
+        keys_now();
+        CHECK_NUMBER(*released, 2);
+        rest(pad);
+        keys_now();
+
+        /* with the other stick's, Select or Guide, whichever comes and goes first */
+        for (int n = 0; n < 3 * 4; n++) {
+            const int other = others[n / 4], own_first = n & 1, own_last = n & 2;
+            memset(specials, 0, sizeof specials);
+            SDL_JoystickSetVirtualButton(pad, own_first ? sticks[i].button : other, 1);
+            keys_now();
+            SDL_JoystickSetVirtualButton(pad, own_first ? other : sticks[i].button, 1);
+            keys_now();
+            SDL_JoystickSetVirtualButton(pad, own_last ? other : sticks[i].button, 0);
+            keys_now();
+            SDL_JoystickSetVirtualButton(pad, own_last ? sticks[i].button : other, 0);
+            keys_now();
+            SDL_Delay(300);     /* SDL holds the Guide button for a moment */
+            keys_now();
+            for (int code = 0; code < SPECIAL_KEYS * 2; code++)
+                CHECK_NUMBER(specials[code], 0);
+        }
+
+        /* held as a screen opens, it does nothing after it, and then it works again */
+        SDL_JoystickSetVirtualButton(pad, sticks[i].button, 1);
+        keys_now();
+        input_capture(&input, 1);
+        SDL_JoystickSetVirtualButton(pad, others[0], 1);
+        keys_now();
+        SDL_JoystickSetVirtualButton(pad, others[0], 0);
+        keys_now();
+        input_capture(&input, 0);
+        SDL_JoystickSetVirtualButton(pad, sticks[i].button, 0);
+        keys_now();
+        CHECK_NUMBER(*released, 0);
+        SDL_JoystickSetVirtualButton(pad, sticks[i].button, 1);
+        keys_now();
+        SDL_JoystickSetVirtualButton(pad, sticks[i].button, 0);
+        keys_now();
+        CHECK_NUMBER(*released, 1);
+    }
+    SDL_JoystickClose(pad);
+    SDL_JoystickDetachVirtual(0);
+    input_close(&input);
+}
+
 /* --- the touch pointer --- */
 
 static uint32_t clock_now;  /* the test's own time */
@@ -861,6 +953,7 @@ static void test_pen(void)
     prefs_t none = { 0 };
 
     keymap_read(&map, &none);
+    map.special[SPECIAL_PEN] = 107;
     memset(specials, 0, sizeof specials);
     clock_now = 0xffffff00;     /* the clock goes over its end on the way */
     int device = attach_pad();
@@ -1505,6 +1598,7 @@ int main(int argc, char **argv)
     test_pads();
     test_keys_and_touch();
     test_capture();
+    test_stick_buttons();
     test_pen();
     test_pen_held();
     test_pen_mouse();

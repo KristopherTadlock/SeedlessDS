@@ -15,7 +15,7 @@ enum { UP, DOWN, LEFT, RIGHT, A, B, X, Y, L, R, START, SELECT };
 #define TRIGGER_RIGHT (SDL_CONTROLLER_BUTTON_MAX + 1)
 #define TRIGGER_LEFT_CODE 104
 #define TRIGGER_RIGHT_CODE 105
-#define ACCEPT_CODE 96      /* what accepts in the menus touches with the pointer */
+#define ACCEPT_CODE 96      /* the lower button of the four touches with the pointer */
 #define ENTER_CODE 66
 #define PEN_BUTTON BIT(4)   /* in pen_t.keyboard, behind the directions */
 
@@ -363,24 +363,32 @@ static void remove_pad(pad_t *pad)
     memset(pad, 0, sizeof *pad);
 }
 
-/* Thimsy has hotkeys of two buttons, such as both sticks' together: the
- * pointer's key counts only when it was pressed alone. The D-pad may be held,
- * and so may a button of the game. */
-static void pen_key(const input_t *input, pad_t *pad, size_t element, int pressed)
+/* Thimsy has hotkeys of two buttons, such as both sticks' together, that begin
+ * with one of these: the sticks', Select and Guide. */
+static int begins_hotkey(int code)
 {
-    static const int pairs[] = { 106, 107, 109, 110 }; /* the sticks', Select and Guide */
+    return code == 106 || code == 107 || code == 109 || code == 110;
+}
 
+/* So a function on a stick's button, and the pointer on any, counts only when
+ * it was pressed without another of them. All other buttons may be held. */
+static int counts_alone(int code, int function)
+{
+    return function == SPECIAL_PEN || (function != 0 && function != SPECIAL_MICROPHONE_NOISE && (code == 106 || code == 107));
+}
+
+static void lone_key(const input_t *input, pad_t *pad, size_t element, int function, int pressed)
+{
     if (!pressed) {
-        if (pad->pen_key_alone)
-            input->special(input->user, SPECIAL_PEN, 0);
-        pad->pen_key_alone = 0;
+        if (pad->alone & BIT(element))
+            input->special(input->user, function, 0);
+        pad->alone &= ~BIT(element);
         return;
     }
-    pad->pen_key_alone = 1;
+    pad->alone |= BIT(element);
     for (size_t i = 0; i < input_element_count; i++)
-        for (size_t pair = 0; pair < sizeof pairs / sizeof *pairs; pair++)
-            if (i != element && pad->elements & BIT(i) && input_elements[i].code == pairs[pair])
-                pad->pen_key_alone = 0;
+        if (i != element && pad->elements & BIT(i) && begins_hotkey(input_elements[i].code))
+            pad->alone &= ~BIT(element);
 }
 
 static void press(input_t *input, pad_t *pad, int button, int pressed)
@@ -397,6 +405,9 @@ static void press(input_t *input, pad_t *pad, int button, int pressed)
             pad->ignored &= ~BIT(i);
         const int code = input_elements[i].code;
         const uint32_t pen = pen_bit(input, code);
+        const int function = function_of(input->map, code);
+        if (pressed && begins_hotkey(code))
+            pad->alone &= BIT(i);
         if (input->captured) {
             ui_key(code, pressed);
         } else if (ignored) {
@@ -404,13 +415,11 @@ static void press(input_t *input, pad_t *pad, int button, int pressed)
         } else if (pen != 0) {
             if (pressed)
                 pen_press(&input->pen, pen);
-        } else if (function_of(input->map, code) == SPECIAL_PEN) {
-            pen_key(input, pad, i, pressed);
+        } else if (counts_alone(code, function)) {
+            lone_key(input, pad, i, function, pressed);
         } else {
             game_key(input, code, pressed, button == SDL_CONTROLLER_BUTTON_GUIDE);
         }
-        if (pressed && pen == 0 && (code < 19 || code > 22) && function_of(input->map, code) != SPECIAL_PEN)
-            pad->pen_key_alone = 0;
     }
 }
 

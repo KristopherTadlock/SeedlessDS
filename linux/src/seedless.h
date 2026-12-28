@@ -122,7 +122,7 @@ typedef struct {
 /* `folder` is .../shared_prefs, `game` the game's file name without its
  * extension. */
 void config_load(config_t *config, const char *folder, const char *game);
-/* again after a change of ctrl_layout.xml and keymap.xml */
+/* again after a change of the layout or ctrl_layout.xml, and of keymap.xml */
 void config_load_layout(config_t *config);
 void config_load_keys(config_t *config);
 /* SettingsRepo.saveGlobal() and savePerGame(): the settings count from now on
@@ -156,8 +156,14 @@ typedef struct {
     float width, height;    /* of the picture before it is turned */
 } screens_t;
 
+/* `top` and `bottom` are the places of the two screens while they are not
+ * swapped. Swapped, each screen has the other one's place. */
 void layout_screens(const settings_t *settings, const nudge_t *top, const nudge_t *bottom,
                     int width, int height, screens_t *screens);
+/* The places are made for one layout. The names of the others' in
+ * ctrl_layout.xml begin with this; it is empty for LAYOUT_SIDE_BY_SIDE, which
+ * is what Thimsy's layouts are made of. */
+const char *layout_places(int layout);
 /* One screen alone is to be the touch screen, whatever the settings have. */
 void layout_show_touch(settings_t *settings);
 /* Whether the settings that layout_screens() uses are the same. */
@@ -190,9 +196,8 @@ enum {
     SPECIAL_MICROPHONE_NOISE,
     SPECIAL_CYCLE_LAYOUTS,
     SPECIAL_RAPID_FIRE,
-    SPECIAL_PEN,        /* the touch pointer; only Linux has it, the app ignores its key */
+    SPECIAL_PEN,        /* the touch pointer; only Linux has it, the app ignores its key. It has none by default */
 };
-#define PEN_CODE 107    /* its key by default: the right stick's button, which nothing else has */
 
 typedef void (*special_fn)(void *user, int function, int pressed);
 
@@ -203,14 +208,14 @@ typedef struct {
     uint32_t ignored;   /* those that were held when a screen closed */
     int16_t stick_x, stick_y;
     int16_t right_x, right_y;
-    int pen_key_alone;  /* the pointer's key is down and no other was with it */
+    uint32_t alone;     /* keys that count when they were pressed alone, and were so far */
     int16_t trigger_left, trigger_right;
     int axes_ignored;   /* bits of SDL's axes, until they rest */
 } pad_t;
 
 /* The pointer that touches the DS's screen for a pad, a keyboard or a mouse. */
 typedef struct {
-    int on;                 /* it has the D-pad, the right stick and the A button */
+    int on;                 /* it has the D-pad, the right stick and the lower button of the four */
     float x, y;             /* in dots of the touch screen */
     float nudge_x, nudge_y; /* new presses of the D-pad, one dot each */
     uint32_t keyboard;      /* the first four bits are directions, then the button */
@@ -257,9 +262,9 @@ int input_event(input_t *input, const SDL_Event *event, const screens_t *screens
 void input_state(const input_t *input, nds_input_t *state);
 void input_forget_touch(input_t *input);
 /* The touch pointer. While it is on, the D-pad and the right stick move it and
- * the A button touches; the left stick and all other keys stay the game's. A
- * mouse moves it at any time, and it goes some seconds after the mouse rests.
- * A finger on the display goes first. */
+ * the lower button of the four touches; the left stick and all other keys stay
+ * the game's. A mouse moves it at any time, and it goes some seconds after the
+ * mouse rests. A finger on the display goes first. */
 void input_pen(input_t *input, int on);
 /* Whether it is to be seen, and input_pen_step() to be called. */
 int input_pen_shown(const input_t *input);

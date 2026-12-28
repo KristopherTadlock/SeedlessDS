@@ -44,7 +44,7 @@ const Mapping mappings[] = {
         { STR_mappinginfoscreen_l1, STR_mappinginfoscreen_l_trigger },
         { STR_mappinginfoscreen_r1, STR_mappinginfoscreen_r_trigger },
         { STR_mappinginfoscreen_l3, STR_common_swap_screens },
-        { STR_mappinginfoscreen_r3, STR_common_swap_layouts_1_2 },
+        { STR_mappinginfoscreen_r3, STR_common_cycle_layouts }, // the app says that it swaps two
     } },
     { STR_mappinginfoscreen_moga_pocket, {
         { STR_mappinginfoscreen_left_stick, STR_mappinginfoscreen_d_pad_navigate_menus },

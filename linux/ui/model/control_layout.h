@@ -1,5 +1,6 @@
 // ControlLayout: where the touch controls and the two screens are, in
-// ctrl_layout.xml. It is one file for all profiles and games.
+// ctrl_layout.xml. It is one file for all profiles and games. The screens have
+// places of their own in each layout: see layout_places().
 #pragma once
 
 #include <array>
@@ -22,9 +23,10 @@ struct ControlLayout {
     std::set<std::string> hidden;   // names of controls, also those that only the app knows
     std::string background;         // a content address of Android
 
-    void load(const std::string &folder);
+    void load(const std::string &folder, int layout);
     // The background stays as it is in the file.
-    bool save(const std::string &folder) const;
-    // Empties the file, which takes the background away too.
+    bool save(const std::string &folder, int layout) const;
+    // Empties the file, which takes the background and the other layouts' places
+    // away too.
     bool reset(const std::string &folder);
 };
