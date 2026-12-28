@@ -598,7 +598,8 @@ def test_sticks():
         check(run.game.wait_for(lambda: run.saved("_ScreenSwap") == swap, 3), f"sticks: L3 saves the swap, {swap}")
         time.sleep(0.4)
         play.areas(f"sticks: swap {swap}", picture(f"product-sticks-swap-{swap}"), *play.LAYOUTS[1])
-    run.ds("up", play.UP, "the D-pad is the game's, so R3 brought no touch pointer")
+    check("touch pointer" not in run.game.log(), "sticks: neither of them turns on the touch pointer")
+    run.ds("up", play.UP, "the D-pad is the game's")
     run.stop()
 
 
