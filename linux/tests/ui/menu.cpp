@@ -477,6 +477,8 @@ static void test_mouse()
         CHECK(!ui_mouse_place(&x, &y, &pressed));
         mouse(SDL_MOUSEMOTION, 40, 0, SDL_TOUCH_MOUSEID);   // what SDL makes of a finger
         CHECK(!ui_mouse_place(&x, &y, &pressed));
+        mouse(SDL_MOUSEMOTION, 0, 0);   // where it rests
+        CHECK(!ui_mouse_place(&x, &y, &pressed));
 
         // from the middle, and no further than the edges
         mouse(SDL_MOUSEMOTION, 10, -5);

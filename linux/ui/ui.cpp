@@ -239,12 +239,12 @@ static void touch(Uint32 type, SDL_FingerID finger, float x, float y)
 }
 
 // Only how far it moves counts, as over the game, and to the right is to the
-// right of the picture as it is seen.
+// right of the picture as it is seen. SDL tells first where the mouse rests.
 static void mouse(const SDL_Event &event)
 {
     const bool moves = event.type == SDL_MOUSEMOTION;
     if ((moves ? event.motion.which : event.button.which) == SDL_TOUCH_MOUSEID
-        || (!moves && event.button.button != SDL_BUTTON_LEFT))
+        || (moves ? event.motion.xrel == 0 && event.motion.yrel == 0 : event.button.button != SDL_BUTTON_LEFT))
         return;
     int width, height;
     app_window_size(&width, &height);

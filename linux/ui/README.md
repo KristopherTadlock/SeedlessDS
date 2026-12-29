@@ -91,7 +91,7 @@ Rules:
 
 While it is on, the D-pad, the right stick and the A button (96, and Enter) are the pointer's, and the left stick and all other keys stay the game's. One press of the D-pad is one dot; held, it goes from 50 to 280 dots in a second. A touch lasts 50 ms at least. A finger on the display goes first. The pointer cannot leave the touch screen, whatever the layout, swap or turn. When one screen is shown alone, it is the touch screen for as long as the pointer is there; the settings do not change.
 
-A mouse moves the same pointer without turning it on, and it goes 4 seconds after the mouse rests. On an open screen the mouse is a finger. Nothing of this is called for a frame while there is no pointer, but the question whether there is one.
+A mouse moves the same pointer without turning it on, and it goes 4 seconds after the mouse rests. SDL's first event, which only tells where the mouse is, does not show it: that would load the fonts at every start. On an open screen the mouse is a finger. Nothing of this is called for a frame while there is no pointer, but the question whether there is one.
 
 Thimsy's Quick Menu reads the touch screen without taking it away from the program under it, and holds the program's next frame. So a touch reaches a screen only after a picture was shown since the finger went down, and when a frame has waited for 0.2 seconds everything that was touched until then is forgotten, for the screens, the touch controls and the DS's own screen. Keys stay: Escape is what the Quick Menu sends to open the menu here.
 

@@ -1155,6 +1155,8 @@ static void test_pen_mouse(void)
     clock_now = 1000;
     mouse(&screens, SDL_MOUSEMOTION, 40, 0, SDL_TOUCH_MOUSEID); /* what SDL makes of a finger */
     CHECK(!input_pen_shown(&input));
+    mouse(&screens, SDL_MOUSEMOTION, 0, 0, 0);  /* where it rests as the window opens */
+    CHECK(!input_pen_shown(&input));
     /* 320 pixels are 256 dots, 240 are 192 */
     mouse(&screens, SDL_MOUSEMOTION, 50, -25, 0);
     CHECK(input_pen_shown(&input) && !input.pen.on);

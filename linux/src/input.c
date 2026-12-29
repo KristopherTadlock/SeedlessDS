@@ -295,7 +295,8 @@ static int mouse_event(input_t *input, const SDL_Event *event, const screens_t *
     if (input->captured)
         return 0;
     if (event->type == SDL_MOUSEMOTION) {
-        if (event->motion.which == SDL_TOUCH_MOUSEID)
+        /* SDL tells first where the mouse rests, which is no movement */
+        if (event->motion.which == SDL_TOUCH_MOUSEID || (event->motion.xrel == 0 && event->motion.yrel == 0))
             return 0;
         if (screens->bottom.w > 0 && screens->bottom.h > 0) {
             pen->x = clamp(pen->x + (float)event->motion.xrel / screens->bottom.w * 256, 255);
