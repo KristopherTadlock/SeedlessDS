@@ -20,7 +20,7 @@ import make_cheats  # noqa: E402
 import run_game  # noqa: E402
 from run_game import check, folder, goes_on, keys, picture, read, settings, share_same  # noqa: E402
 
-RESUME, SETTINGS, GAME_SETTINGS, SAVE_STATE, LOAD_STATE, CHEATS = range(6)
+RESUME, POINTER, SETTINGS, GAME_SETTINGS, SAVE_STATE, LOAD_STATE, CHEATS = range(7)
 VIDEO, SCREENS, CONTROLS, PAD, AUDIO = range(5)
 CHEAT_PLACE = 0x100  # behind the ROM's results, where it writes nothing
 CHEAT_ADDRESS = 0x02300000 + CHEAT_PLACE

@@ -1,13 +1,12 @@
 #!/bin/bash
-# Builds the program of the last commit without screens beside this one and
-# compares what both need while a game runs:
+# Builds the program of the last commit without screens beside this one, with
+# the core of this one, and compares what both need while a game runs:
 #   measure.sh PROGRAM ROM BUILD OUTPUT ARCHIVES
 set -e
 BEFORE=00e46d75193279a89227f7e346e4e80653269a42 # linux/frontend
 build=$(realpath "$3") output=$(realpath "$4") archives=$(realpath "$5")
 value() { sed -n "s/^$1:[A-Z]*=//p" "$build/CMakeCache.txt"; }
 git fetch --depth 1 origin "$BEFORE"
-test "$(git rev-parse "$BEFORE:core")" = "$(git rev-parse HEAD:core)"
 rm -rf before && mkdir before
 git archive "$BEFORE" linux app/src/main/assets LICENSE | tar -x -C before
 rmdir before/core 2> /dev/null || true
