@@ -26,8 +26,6 @@ from run_game import check, folder, goes_on, lit, picture, settings, share_same,
 
 DEVICES = os.path.abspath(sys.argv[6])
 WIDTH, HEIGHT = base.WIDTH, base.HEIGHT
-# The letters of the menus stand where Nintendo has them: their A is SDL's "b", the right button.
-IN_MENUS = {"a": "b", "b": "a", "x": "y", "y": "x"}
 BUTTONS = ("a", "b", "x", "y", "back", "guide", "start", "l3", "r3", "l1", "r1", "up", "down", "left", "right")
 AXES = ("leftx", "lefty", "rightx", "righty", "l2", "r2")
 CHEAT = 0x02300100  # behind the ROM's results, where it writes nothing
@@ -115,9 +113,8 @@ class Product:
             self.line(f"button {BUTTONS.index(name)} {int(on)}")
 
     def pad(self, *names):
-        """Each is pressed and let go of. The letters are those of the menus."""
+        """Each is pressed and let go of."""
         for name in names:
-            name = IN_MENUS.get(name, name)
             self.hold(name)
             self.hold(name, False)
         time.sleep(0.12 + 0.01 * len(names))
@@ -284,7 +281,7 @@ def test_every_screen(language="en", env=None):
             look("key-map")
             pad("a")
             look("key-capture")
-            pad("b")  # the lower button, which it is already
+            pad("a")  # it is A already
             pad(*["down"] * 30)
             look("key-map-end")
             pad("b", "down", "a")

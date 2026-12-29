@@ -210,7 +210,7 @@ typedef struct {
 
 /* The pointer that touches the DS's screen for a pad, a keyboard or a mouse. */
 typedef struct {
-    int on;                 /* it has the D-pad, the right stick and the lower button of the four */
+    int on;                 /* it has the D-pad, the right stick and the A button */
     float x, y;             /* in dots of the touch screen */
     float nudge_x, nudge_y; /* new presses of the D-pad, one dot each */
     uint32_t keyboard;      /* the first four bits are directions, then the button */
@@ -257,9 +257,9 @@ int input_event(input_t *input, const SDL_Event *event, const screens_t *screens
 void input_state(const input_t *input, nds_input_t *state);
 void input_forget_touch(input_t *input);
 /* The touch pointer. While it is on, the D-pad and the right stick move it and
- * the lower button of the four touches; the left stick and all other keys stay
- * the game's. A mouse moves it at any time, and it goes some seconds after the
- * mouse rests. A finger on the display goes first. */
+ * the A button touches; the left stick and all other keys stay the game's. A
+ * mouse moves it at any time, and it goes some seconds after the mouse rests.
+ * A finger on the display goes first. */
 void input_pen(input_t *input, int on);
 /* Whether it is to be seen, and input_pen_step() to be called. */
 int input_pen_shown(const input_t *input);

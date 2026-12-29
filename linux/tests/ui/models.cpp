@@ -400,11 +400,11 @@ static void test_cursor()
     };
     for (const auto &key : keys)
         CHECK_EQUAL(cursor.key(key.code), key.result);
-    // where a pad has them: the right button is the "A" that the menus name
+    // SDL's letters, which Android's codes have too: "a" accepts and "b" goes back
     static const struct {
         const char *element;
         int key;
-    } letters[] = { { "b", KEY_A }, { "a", KEY_B }, { "y", KEY_X }, { "x", KEY_Y } };
+    } letters[] = { { "a", KEY_A }, { "b", KEY_B }, { "x", KEY_X }, { "y", KEY_Y } };
     for (const auto &letter : letters)
         for (size_t i = 0; i < input_element_count; i++)
             if (std::string(input_elements[i].name) == letter.element)

@@ -253,7 +253,7 @@ void test_key_map()
     press_times(KEY_UP, 40);
     press(KEY_RIGHT);
     CHECK_EQUAL(key_map().profile(), 1);
-    CHECK_EQUAL(key_map().key(4), 96);
+    CHECK_EQUAL(key_map().key(4), KEY_A);
     CHECK(called("keymap") && on_screen(tr(STR_keymap_unnamed)));
     press(KEY_DOWN);
     press(KEY_A);
@@ -329,21 +329,20 @@ void test_mapping_info()
     std::set<std::string> texts = all_texts();
     CHECK(texts.count(tr(STR_mappinginfoscreen_r3)) && texts.count(tr(STR_mappinginfoscreen_physical_button)));
     CHECK(!texts.count(tr(STR_mappinginfoscreen_circle)));
-    // printed A is the right button here, and accepts in the menus
+    // the button that SDL calls "a" accepts in the menus, on all of them
     CHECK(row_says(STR_button_a, STR_mappinginfoscreen_b_confirm_in_menus));
     CHECK(row_says(STR_button_b, STR_mappinginfoscreen_a_cancel_in_menus));
     CHECK(!row_says(STR_button_a, STR_mappinginfoscreen_a_cancel_in_menus));
     press_times(KEY_R1, 9);
     CHECK(on_screen(tr(STR_mappinginfoscreen_xperia_play)));
-    // and the lower one there, which goes back
-    CHECK(row_says(STR_button_x, STR_mappinginfoscreen_a_cancel));
-    CHECK(row_says(STR_mappinginfoscreen_circle, STR_mappinginfoscreen_b_confirm));
+    CHECK(row_says(STR_button_x, STR_mappinginfoscreen_b_confirm));
+    CHECK(row_says(STR_mappinginfoscreen_circle, STR_mappinginfoscreen_a_cancel));
     texts = all_texts();
     CHECK(texts.count(tr(STR_mappinginfoscreen_circle)) && !texts.count(tr(STR_mappinginfoscreen_r3)));
     press(KEY_L1);
     CHECK(on_screen(tr(STR_mappinginfoscreen_nvidia_shield)));
-    CHECK(row_says(STR_button_a, STR_mappinginfoscreen_a_cancel) && row_says(STR_button_b, STR_mappinginfoscreen_b_confirm));
-    CHECK(row_says(STR_button_x, STR_button_x) && row_says(STR_button_y, STR_button_y));
+    CHECK(row_says(STR_button_a, STR_mappinginfoscreen_b_confirm) && row_says(STR_button_b, STR_mappinginfoscreen_a_cancel));
+    CHECK(row_says(STR_button_x, STR_button_y) && row_says(STR_button_y, STR_button_x));
     press(KEY_B);
     CHECK(!ui_is_open());
 }

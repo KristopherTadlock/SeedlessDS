@@ -3,17 +3,14 @@
 #pragma once
 
 // The key codes of Android that a menu knows. A screen gets every key as one
-// of these, from pads (by position) and keyboards alike. The four letters are
-// those that the menus print and stand where Nintendo has them, as the DS did:
-// the right button accepts, the lower one goes back. Android's names for the
-// codes have them the other way round, and in a game the key map decides.
+// of these, from pads (by position) and keyboards alike.
 enum MenuKey : int {
     KEY_BACK = 4, KEY_UP = 19, KEY_DOWN = 20, KEY_LEFT = 21, KEY_RIGHT = 22, KEY_CENTER = 23,
     KEY_ENTER = 66, KEY_PAGE_UP = 92, KEY_PAGE_DOWN = 93,
-    KEY_A = 97,     // the right button of the four
-    KEY_B = 96,     // the lower one
-    KEY_X = 100,    // the upper one
-    KEY_Y = 99,     // the left one
+    KEY_A = 96,     // the lower button of the four
+    KEY_B = 97,     // the right one
+    KEY_X = 99,     // the left one
+    KEY_Y = 100,    // the upper one
     KEY_L1 = 102, KEY_R1 = 103, KEY_START = 108, KEY_SELECT = 109, KEY_GUIDE = 110, KEY_ESCAPE = 111,
     KEY_NUMPAD_ENTER = 160,
 };

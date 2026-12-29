@@ -55,8 +55,6 @@ Rules:
 | `_DisableBackButton` | Back does nothing | kept in the file, but Back and Escape open the menu | often it is the only way in: do not show this switch |
 | Back, Escape and Guide | Back opens the menu, a bound key too | they open it only while they have no DS key or function | the key map goes first |
 | Guide in the menu | — | closes the menu | the key that opened it |
-| The button that accepts in the menus | `KEYCODE_BUTTON_A`, the lower one on Android's built-in pad | the right one, and the lower one goes back; the upper one is "X" and the left one "Y" | the menus print Nintendo's letters, and on a handheld and a pad with these they stand there. On an Xbox pad the right button, its B, accepts. In a game the key map counts, as in the app |
-| The letters in the list of known controllers | "A" is the DS's B and confirms, on all of them | so on the generic one, whose letters stand as Nintendo's do. On the others the lower button is the DS's A and goes back, the right one is B and confirms | that is what the buttons do |
 | Left stick in menus | a step for each axis | a step for the axis that is further out, from the pad whose stick is furthest out; one that is held as a screen opens counts once it has rested | a stick that is not held straight moved in two directions |
 | The triggers with `_AnalogTriggers` | the axes are L and R, and a pad that sends keys as well gives what 104 and 105 are bound to too | what 104 and 105 are bound to, and L and R only while they are bound to nothing | SDL gives one event for a trigger; pressing L besides would undo the binding |
 | "Saved to" of a state | as soon as the core is asked | when the file is there; "Could not save" when the core is done and it is not. Back waits for that, 3 seconds at most | a full card was not noticed |
@@ -91,7 +89,7 @@ Rules:
 
 `src/input.c` moves it (`input_pen_...`), `play/pen.cpp` draws it, and `main.c` puts both together. It is on or off until the program ends, and every game starts without it. Its key (function 10 of the key map, `s_10`) is the right stick's button unless something else has that; the app does not read `s_10`. The key counts when it is let go of and was pressed alone, because Thimsy uses the sticks' buttons together.
 
-While it is on, the D-pad, the right stick and the lower button of the four (96, and Enter) are the pointer's, and the left stick and all other keys stay the game's. One press of the D-pad is one dot; held, it goes from 50 to 280 dots in a second. A touch lasts 50 ms at least. A finger on the display goes first. The pointer cannot leave the touch screen, whatever the layout, swap or turn. When one screen is shown alone, it is the touch screen for as long as the pointer is there; the settings do not change.
+While it is on, the D-pad, the right stick and the A button (96, and Enter) are the pointer's, and the left stick and all other keys stay the game's. One press of the D-pad is one dot; held, it goes from 50 to 280 dots in a second. A touch lasts 50 ms at least. A finger on the display goes first. The pointer cannot leave the touch screen, whatever the layout, swap or turn. When one screen is shown alone, it is the touch screen for as long as the pointer is there; the settings do not change.
 
 A mouse moves the same pointer without turning it on, and it goes 4 seconds after the mouse rests. On an open screen the mouse is a finger. Nothing of this is called for a frame while there is no pointer, but the question whether there is one.
 

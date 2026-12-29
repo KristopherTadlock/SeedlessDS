@@ -15,7 +15,7 @@ enum { UP, DOWN, LEFT, RIGHT, A, B, X, Y, L, R, START, SELECT };
 #define TRIGGER_RIGHT (SDL_CONTROLLER_BUTTON_MAX + 1)
 #define TRIGGER_LEFT_CODE 104
 #define TRIGGER_RIGHT_CODE 105
-#define ACCEPT_CODE 96      /* the lower button of the four touches with the pointer */
+#define ACCEPT_CODE 96      /* what accepts in the menus touches with the pointer */
 #define ENTER_CODE 66
 #define PEN_BUTTON BIT(4)   /* in pen_t.keyboard, behind the directions */
 
