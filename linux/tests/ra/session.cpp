@@ -526,7 +526,9 @@ static void load_state(int slot)
     ra_before_state_load();
     ra_after_state_load(slot);
     settle();
-    SDL_Delay(100); // the file is read by another thread
+    std::promise<void> read; // by another thread, which a slow disk keeps longer
+    ra::post_file_job([&] { read.set_value(); });
+    read.get_future().wait();
     settle();
 }
 
